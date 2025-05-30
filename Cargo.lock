@@ -231,6 +231,7 @@ dependencies = [
  "lwext4_rust",
  "procfs",
  "ramfs",
+ "runtime",
  "sync",
  "syscalls",
  "vfscore",

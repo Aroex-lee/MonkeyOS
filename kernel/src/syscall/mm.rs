@@ -5,19 +5,32 @@ use crate::user::UserTaskContainer;
 use crate::utils::useref::UserRef;
 use devices::PAGE_SIZE;
 use log::debug;
+use log::warn;
 use polyhal::VirtAddr;
 use runtime::frame::alignup;
+use runtime::frame::get_free_pages;
 use syscalls::Errno;
-
 // The high 25bits in sv39 should be the same as bit 38.
 const MAP_AREA_START: usize = 0x2_0000_0000;
 
 impl UserTaskContainer {
     pub async fn sys_brk(&self, addr: usize) -> SysResult {
         debug!("sys_brk @ new: {:#x} old: {:#x}", addr, self.task.heap());
+        // 添加内存压力检查
+        if get_free_pages() < 50 {
+            warn!("sys_brk rejected due to low memory");
+            return Err(Errno::ENOMEM);
+        }
         match addr {
             0 => Ok(self.task.heap()),
-            _ => Ok(self.task.sbrk(addr)),
+            _ => {
+                let result = self.task.sbrk(addr);
+                if result != addr {
+                    warn!("sbrk failed: requested={:#x}, got={:#x}", addr, result);
+                    return Err(Errno::ENOMEM);
+                }
+                Ok(result)
+            }
         }
     }
 

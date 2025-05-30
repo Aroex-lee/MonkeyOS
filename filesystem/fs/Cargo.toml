@@ -15,7 +15,7 @@ vfscore = { workspace = true }
 syscalls = { workspace = true }
 sync = { workspace = true }
 devices = { workspace = true }
-
+runtime = { path = "../../crates/runtime" }
 [target.'cfg(root_fs = "ext4_rs")'.dependencies]
 ext4_rs = "1.3.1"
 

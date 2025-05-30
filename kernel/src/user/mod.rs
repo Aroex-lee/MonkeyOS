@@ -10,8 +10,8 @@ use polyhal::{MappingFlags, Time, VirtAddr};
 use polyhal_trap::trap::{run_user_task, EscapeReason};
 use polyhal_trap::trapframe::{TrapFrame, TrapFrameArgs};
 use runtime::frame::frame_alloc;
+use runtime::frame::get_free_pages;
 use syscalls::Sysno;
-
 pub mod entry;
 pub mod signal;
 pub mod socket_pair;
@@ -32,6 +32,12 @@ pub fn user_cow_int(task: Arc<UserTask>, cx_ref: &mut TrapFrame, vaddr: VirtAddr
         task.page_table.translate(vaddr),
         task.get_task_id()
     );
+    // 检查内存可用性
+    if get_free_pages() < 20 {
+        warn!("COW allocation failed due to low memory");
+        task.tcb.write().signal.add_signal(SignalFlags::SIGSEGV);
+        return;
+    }
     let mut pcb = task.pcb.lock();
     let area = pcb.memset.iter_mut().find(|x| x.contains(vaddr.raw()));
     if let Some(area) = area {
@@ -127,7 +133,41 @@ impl UserTaskContainer {
         UserTaskControlFlow::Continue
     }
 }
+// 在关键内存操作前验证地址有效性
+pub fn validate_memory_access(addr: usize, size: usize) -> bool {
+    if addr == 0 || addr == 0xfffffffc7ffffffc {
+        error!("Detected invalid memory address: {:#x}", addr);
+        return false;
+    }
 
+    if addr + size < addr {
+        error!("Memory access overflow: addr={:#x} size={:#x}", addr, size);
+        return false;
+    }
+
+    true
+}
+// 在信号处理前后验证栈状态
+pub fn verify_stack_integrity(task: &UserTask, operation: &str) {
+    let cx_ref = task.force_cx_ref();
+    let sp = cx_ref[TrapFrameArgs::SP];
+
+    // 检查栈指针范围
+    if sp < 0x1000 || sp > 0x7fff_ffff_f000 {
+        error!(
+            "Stack corruption detected during {}: SP={:#x}",
+            operation, sp
+        );
+        return;
+    }
+
+    // 检查栈对齐
+    if sp % 16 != 0 {
+        warn!("Stack misalignment during {}: SP={:#x}", operation, sp);
+    }
+
+    debug!("Stack integrity OK during {}: SP={:#x}", operation, sp);
+}
 pub fn task_ilegal(task: &Arc<UserTask>, vaddr: VirtAddr, cx_ref: &mut TrapFrame) {
     let mut pcb = task.pcb.lock();
     let area = pcb.memset.iter_mut().find(|x| x.contains(vaddr.raw()));

@@ -47,11 +47,11 @@ use polyhal::mem::{get_fdt, get_mem_areas};
 use polyhal::{va, PhysAddr};
 use polyhal_trap::trap::TrapType;
 use polyhal_trap::trapframe::{TrapFrame, TrapFrameArgs};
+use runtime::frame::get_free_pages;
 use runtime::frame::{frame_alloc_persist, frame_unalloc};
 use tasks::UserTask;
 use user::user_cow_int;
 use vfscore::OpenFlags;
-
 pub struct PageAllocImpl;
 
 impl PageAlloc for PageAllocImpl {
@@ -77,6 +77,16 @@ fn kernel_interrupt(cx_ref: &mut TrapFrame, trap_type: TrapType) {
         | TrapType::InstructionPageFault(addr)
         | TrapType::LoadPageFault(addr) => {
             if addr > VIRT_ADDR_START {
+                // 添加详细的调试信息
+                error!("Kernel page fault details:");
+                error!("  Fault address: {:#x}", addr);
+                error!("  Program counter: {:#x}", cx_ref[TrapFrameArgs::SEPC]);
+                error!("  Current task: {:?}", current_task().get_task_id());
+                error!("  Free pages: {}", get_free_pages());
+                if get_free_pages() < 100 {
+                    error!("Critical: Low memory condition detected");
+                }
+
                 panic!(
                     "kernel page error: {:#x} sepc: {:#x}",
                     addr,
@@ -175,6 +185,7 @@ fn main(hart_id: usize) {
     // polyhal::multicore::MultiCore::boot_all();
 
     println!("猴子1号，你好！");
+    tasks::init_executor();
     devices::prepare_drivers();
     println!("猴子1号，你好！");
 
@@ -362,7 +373,7 @@ fn main(hart_id: usize) {
     //tasks::init();
     //log::info!("run tasks");
     // loop { arch::wfi() }
-    tasks::init_executor();
+
     tasks::init_task();
     log::info!("run tasks");
     println!("猴子1000号，你好！");
