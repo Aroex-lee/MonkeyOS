@@ -52,6 +52,12 @@ pub fn init() {
     // #[cfg(feature = "net")]
     // thread::spawn_blank(KernelTask::new(handle_net()));
 }
+pub fn init_executor() {
+    DEFAULT_EXECUTOR.init(get_cpu_num());
+}
+pub fn init_task() {
+    thread::spawn_blank(initproc());
+}
 
 pub fn run_tasks() {
     DEFAULT_EXECUTOR.run()

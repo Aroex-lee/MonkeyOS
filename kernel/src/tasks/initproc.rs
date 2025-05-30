@@ -17,13 +17,13 @@ use crate::tasks::add_user_task;
 use executor::AsyncTask;
 use sync::Mutex;
 
+use super::UserTask;
+
 use crate::tasks::exec_with_process;
 use crate::user::entry::user_entry;
 use alloc::sync::Weak;
 use executor::thread;
 use fs::pathbuf::PathBuf;
-
-use super::UserTask;
 
 /*Add：全局配置libc.so的路径 */
 static LIBC_PATH: Mutex<String> = Mutex::new(String::new());
@@ -127,7 +127,12 @@ async fn command(cmd: &str, work_dir: PathBuf) {
 
 pub async fn initproc() {
     set_libc_path("/musl/lib/libc.so".to_string());
+    // set_libc_path("/libc.so".to_string());
+    //let home_dir = PathBuf::from("/musl");
+    //command("/musl/busybox sh", home_dir.clone()).await;
     println!("start kernel tasks");
+    // let home_dir = PathBuf::from("/");
+    //command("/busybox sh ", home_dir.clone()).await;
     //command("/musl/busybox ls /").await;
     //command("/musl/busybox ls /bin").await;
     //command("/musl/runtest.exe -w entry-dynamic.exe argv").await;
@@ -168,50 +173,40 @@ pub async fn initproc() {
     )
     .await;*/
     let home_dir = PathBuf::from("/musl/basic");
-    command("/musl/busybox sh ", home_dir.clone()).await;
 
-    /*  command(
-        "/musl/busybox echo #### OS COMP TEST GROUP START basic-musl-musl ####",
+    command(
+        "/musl/busybox echo #### OS COMP TEST GROUP START basic-musl ####",
         home_dir.clone(),
     )
     .await;
     command("/musl/busybox sh /musl/basic/run-all.sh", home_dir.clone()).await;
     command(
-        "/musl/busybox echo #### OS COMP TEST GROUP END basic-musl-musl ####",
+        "/musl/busybox echo #### OS COMP TEST GROUP END basic-musl ####",
         home_dir.clone(),
     )
-    .await;*/
-    /*  command(
-            "/musl/busybox echo #### OS COMP TEST GROUP START basic-musl ####",
-            home_dir.clone(),
-        )
-        .await;
-        command("/musl/busybox sh /musl/basic/run-all.sh", home_dir.clone()).await;
-        command(
-            "/musl/busybox echo #### OS COMP TEST GROUP END basic-musl ####",
-            home_dir.clone(),
-        )
-        .await;
-        let home_dir = PathBuf::from("/musl");
-        command("/musl/busybox sh libctest_testcode.sh", home_dir.clone()).await;
-        command("/musl/busybox sh busybox_testcode.sh", home_dir.clone()).await;
-        command("/musl/busybox sh lua_testcode.sh", home_dir.clone()).await;
-        command("/musl/busybox sh run-dynamic-all.sh", home_dir.clone()).await;
-        command("/musl/busybox sh run-static-all.sh", home_dir.clone()).await;
-        command("/musl/busybox sh run-dynamic.sh", home_dir.clone()).await;
-        command("/musl/busybox sh run-static.sh", home_dir.clone()).await;
-        command("/musl/busybox sh cyclictest_testcode.sh", home_dir.clone()).await;
-        // command("/musl/busybox sh unixbench_testcode.sh", home_dir.clone()).await;
-        //command("/musl/busybox sh lmbench_testcode.sh", home_dir.clone()).await;
-        // command("/musl/busybox sh iperf_testcode.sh", home_dir.clone()).await;
-        // command("/musl/busybox sh multi.sh", home_dir.clone()).await;
-        // command("/musl/busybox sh iozone_testcode.sh", home_dir.clone()).await;
-    */
+    .await;
+
+    let home_dir = PathBuf::from("/musl");
+    // command("/musl/busybox sh ", home_dir.clone()).await;
+    command("/musl/busybox sh libctest_testcode.sh", home_dir.clone()).await;
+    command("/musl/busybox sh busybox_testcode.sh", home_dir.clone()).await;
+    command("/musl/busybox sh lua_testcode.sh", home_dir.clone()).await;
+    command("/musl/busybox sh run-dynamic-all.sh", home_dir.clone()).await;
+    command("/musl/busybox sh run-static-all.sh", home_dir.clone()).await;
+    command("/musl/busybox sh run-dynamic.sh", home_dir.clone()).await;
+    command("/musl/busybox sh run-static.sh", home_dir.clone()).await;
+    command("/musl/busybox sh cyclictest_testcode.sh", home_dir.clone()).await;
+    // command("/musl/busybox sh unixbench_testcode.sh", home_dir.clone()).await;
+    //command("/musl/busybox sh lmbench_testcode.sh", home_dir.clone()).await;
+    // command("/musl/busybox sh iperf_testcode.sh", home_dir.clone()).await;
+    // command("/musl/busybox sh multi.sh", home_dir.clone()).await;
+    // command("/musl/busybox sh iozone_testcode.sh", home_dir.clone()).await;
+
     //command("/musl/busybox sh basic_testcode.sh", home_dir.clone()).await;
 
     // command("/musl/busybox sh", home_dir.clone()).await;
     //let home_dir = PathBuf::from("/glibc");
-    //command("/glibc/busybox sh", home_dir.clone()).await;
+    //command("/glibc/busybox sh", home_dir.clone()).await;*/
     /*command("/glibc/busybox sh libctest_testcode.sh", home_dir.clone()).await;
     command("/glibc/busybox sh busybox_testcode.sh", home_dir.clone()).await;
     command("/glibc/busybox sh cyclictest_testcode.sh", home_dir.clone()).await;

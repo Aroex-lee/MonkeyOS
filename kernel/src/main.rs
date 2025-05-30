@@ -143,9 +143,11 @@ fn kernel_interrupt(cx_ref: &mut TrapFrame, trap_type: TrapType) {
 /// The kernel entry
 fn main(hart_id: usize) {
     IRQ::int_disable();
+    info!("Kernel main function started");
     //println!("猴子1号，你好！");
     // Ensure this is the first core
     runtime::init();
+    info!("Runtime heap initialization completed");
     //println!("猴子1号，你好！");
 
     let str = include_str!("banner.txt");
@@ -171,21 +173,23 @@ fn main(hart_id: usize) {
 
     // Boot all application core.
     // polyhal::multicore::MultiCore::boot_all();
-    //println!("猴子1号，你好！");
+
+    println!("猴子1号，你好！");
     devices::prepare_drivers();
+    println!("猴子1号，你好！");
 
     if let Ok(fdt) = get_fdt() {
         for node in fdt.all_nodes() {
             devices::try_to_add_device(&node);
         }
     }
-    //println!("猴子1号，你好！");
+    println!("猴子1号，你好！");
     // get devices and init
     devices::regist_devices_irq();
 
     // TODO: test ebreak
     // Instruction::ebreak();
-    //println!("猴子1号，你好！");
+    println!("猴子1号，你好！");
 
     // initialize filesystem
     fs::init();
@@ -196,7 +200,7 @@ fn main(hart_id: usize) {
             .expect("can't create tmp dir");
     }
     // 输出根目录下的文件
-    /*  println!("根目录下的文件列表：");
+    println!("根目录下的文件列表：");
     let root_dir = File::open("/".into(), OpenFlags::O_DIRECTORY).expect("无法打开根目录");
     match root_dir.read_dir() {
         Ok(entries) => {
@@ -216,7 +220,7 @@ fn main(hart_id: usize) {
         }
         Err(e) => println!("读取目录失败: {:?}", e),
     }
-    // println!("猴子1号，你好！");
+    println!("猴子1号，你好！");
     // enable interrupts
     IRQ::int_enable();
     // println!("猴子2号，你好！");
@@ -241,49 +245,49 @@ fn main(hart_id: usize) {
         }
         Err(e) => println!("读取musl目录失败: {:?}", e),
     }
-    println!("glibc目录内容：");
-    let musl_dir = File::open("/glibc".into(), OpenFlags::O_DIRECTORY).expect("无法打开glibc目录");
-    match musl_dir.read_dir() {
-        Ok(entries) => {
-            for entry in entries {
-                println!(
-                    "{} ({})",
-                    entry.filename,
-                    match entry.file_type {
-                        FileType::File => "文件",
-                        FileType::Directory => "目录",
-                        FileType::Device => "设备",
-                        FileType::Socket => "套接字",
-                        FileType::Link => "链接",
-                    }
-                );
+    /*/ println!("glibc目录内容：");
+        let musl_dir = File::open("/glibc".into(), OpenFlags::O_DIRECTORY).expect("无法打开glibc目录");
+        match musl_dir.read_dir() {
+            Ok(entries) => {
+                for entry in entries {
+                    println!(
+                        "{} ({})",
+                        entry.filename,
+                        match entry.file_type {
+                            FileType::File => "文件",
+                            FileType::Directory => "目录",
+                            FileType::Device => "设备",
+                            FileType::Socket => "套接字",
+                            FileType::Link => "链接",
+                        }
+                    );
+                }
             }
+            Err(e) => println!("读取glibc目录失败: {:?}", e),
         }
-        Err(e) => println!("读取glibc目录失败: {:?}", e),
-    }
 
-    println!("musl basic目录内容：");
-    let musl_dir =
-        File::open("/musl/basic".into(), OpenFlags::O_DIRECTORY).expect("无法打开musl/basic目录");
-    match musl_dir.read_dir() {
-        Ok(entries) => {
-            for entry in entries {
-                println!(
-                    "{} ({})",
-                    entry.filename,
-                    match entry.file_type {
-                        FileType::File => "文件",
-                        FileType::Directory => "目录",
-                        FileType::Device => "设备",
-                        FileType::Socket => "套接字",
-                        FileType::Link => "链接",
-                    }
-                );
+        println!("musl basic目录内容：");
+        let musl_dir =
+            File::open("/musl/basic".into(), OpenFlags::O_DIRECTORY).expect("无法打开musl/basic目录");
+        match musl_dir.read_dir() {
+            Ok(entries) => {
+                for entry in entries {
+                    println!(
+                        "{} ({})",
+                        entry.filename,
+                        match entry.file_type {
+                            FileType::File => "文件",
+                            FileType::Directory => "目录",
+                            FileType::Device => "设备",
+                            FileType::Socket => "套接字",
+                            FileType::Link => "链接",
+                        }
+                    );
+                }
             }
+            Err(e) => println!("读取musl/basic目录失败: {:?}", e),
         }
-        Err(e) => println!("读取musl/basic目录失败: {:?}", e),
-    }
-
+    */
     println!("musl lib目录内容：");
     let musl_dir =
         File::open("/musl/lib".into(), OpenFlags::O_DIRECTORY).expect("无法打开musl/lib目录");
@@ -306,7 +310,7 @@ fn main(hart_id: usize) {
         Err(e) => println!("读取musl/lib目录失败: {:?}", e),
     }
 
-    println!("musl/ltp目录内容：");
+    /*   println!("musl/ltp目录内容：");
     let musl_dir =
         File::open("/musl/ltp".into(), OpenFlags::O_DIRECTORY).expect("无法打开musl/ltp目录");
     match musl_dir.read_dir() {
@@ -327,7 +331,7 @@ fn main(hart_id: usize) {
         }
         Err(e) => println!("读取musl/ltp目录失败: {:?}", e),
     }*/
-    println!("bin目录内容：");
+    /*  println!("bin目录内容：");
     let musl_dir = File::open("/bin".into(), OpenFlags::O_DIRECTORY).expect("无法打开bin目录");
     match musl_dir.read_dir() {
         Ok(entries) => {
@@ -346,7 +350,7 @@ fn main(hart_id: usize) {
             }
         }
         Err(e) => println!("读取bin目录失败: {:?}", e),
-    }
+    }*/
     // cache task with task templates
     //tasks::exec::cache_task_template("/musl/busybox".into()).expect("can't cache task");
     // tasks::exec::cache_task_template("/runtest.exe".into()).expect("can't cache task");
@@ -358,7 +362,8 @@ fn main(hart_id: usize) {
     //tasks::init();
     //log::info!("run tasks");
     // loop { arch::wfi() }
-    tasks::init();
+    tasks::init_executor();
+    tasks::init_task();
     log::info!("run tasks");
     println!("猴子1000号，你好！");
     //let current_task = current_user_task();

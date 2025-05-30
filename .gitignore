@@ -10,3 +10,8 @@ Makefile.local
 byteos
 byteos.yaml
 tftp-burn.sh
+cross-tools
+loongarch64-unknown-linux-musl
+patched-deps
+qemu-9.2.1
+sdcard-la.img

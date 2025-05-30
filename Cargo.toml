@@ -60,3 +60,4 @@ syscalls = { git = "https://github.com/jasonwhite/syscalls.git", default-feature
 # polyhal = { path = "../polyhal/polyhal" }
 # polyhal-boot = { path = "../polyhal/polyhal-boot" }
 # polyhal-trap = { path = "../polyhal/polyhal-trap" }
+#virtio-drivers = { path = "patched-deps/virtio-drivers" }
