@@ -18,6 +18,7 @@ mod fatfs_shim;
 pub mod file;
 pub mod pathbuf;
 pub mod pipe;
+
 use alloc::sync::Arc;
 use core::{
     future::Future,
@@ -29,7 +30,6 @@ use dentry::mount_fs;
 use devfs::{DevDir, DevFS};
 use devices::get_blk_devices;
 use file::File;
-use log::{info, warn};
 use pathbuf::PathBuf;
 use procfs::ProcFS;
 use ramfs::RamFs;
@@ -48,14 +48,6 @@ pub fn build_devfs() -> Arc<DevFS> {
 
 pub fn init() {
     info!("fs module initialized");
-    // 检查可用内存
-    let free_pages = runtime::frame::get_free_pages();
-    info!("Available memory: {} pages", free_pages);
-
-    if free_pages < 1000 {
-        warn!("Low memory during filesystem initialization");
-    }
-
     // TODO: Identify the filesystem at the device.
     if get_blk_devices().len() > 0 {
         #[cfg(root_fs = "fat32")]

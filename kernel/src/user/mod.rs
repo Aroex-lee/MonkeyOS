@@ -134,7 +134,7 @@ impl UserTaskContainer {
     }
 }
 // 在关键内存操作前验证地址有效性
-pub fn validate_memory_access(addr: usize, size: usize) -> bool {
+fn validate_memory_access(addr: usize, size: usize) -> bool {
     if addr == 0 || addr == 0xfffffffc7ffffffc {
         error!("Detected invalid memory address: {:#x}", addr);
         return false;
@@ -148,7 +148,7 @@ pub fn validate_memory_access(addr: usize, size: usize) -> bool {
     true
 }
 // 在信号处理前后验证栈状态
-pub fn verify_stack_integrity(task: &UserTask, operation: &str) {
+fn verify_stack_integrity(task: &UserTask, operation: &str) {
     let cx_ref = task.force_cx_ref();
     let sp = cx_ref[TrapFrameArgs::SP];
 

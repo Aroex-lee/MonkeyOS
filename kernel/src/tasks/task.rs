@@ -4,7 +4,6 @@ use super::{
     shm::MapedSharedMemory,
     SignalList,
 };
-use crate::user::validate_memory_access;
 use crate::{
     syscall::types::{
         fd::AT_CWD,
@@ -24,15 +23,15 @@ use core::{cmp::max, mem::size_of};
 use devices::PAGE_SIZE;
 use executor::{release_task, task::TaskType, task_id_alloc, AsyncTask, TaskId};
 use fs::{file::File, pathbuf::PathBuf, INodeInterface};
-use log::{debug, info, warn};
+use log::debug;
 use polyhal::{va, MappingFlags, MappingSize, PageTableWrapper, PhysAddr, VirtAddr};
 use polyhal_trap::trapframe::{TrapFrame, TrapFrameArgs};
-use runtime::frame::get_free_pages;
 use runtime::frame::{alignup, frame_alloc_much};
 use signal::{SigAction, SigProcMask, SignalFlags, REAL_TIME_SIGNAL_NUM};
 use sync::{Mutex, MutexGuard, RwLock};
 use syscalls::Errno;
 use vfscore::{OpenFlags, VfsResult};
+
 pub type FutexTable = BTreeMap<usize, Vec<usize>>;
 
 pub struct ProcessControlBlock {
@@ -159,23 +158,6 @@ impl UserTask {
         start: usize,
         len: usize,
     ) -> Option<PhysAddr> {
-        if count == 0 || vaddr.raw() == 0 {
-            warn!(
-                "Invalid map_frames parameters: count={}, vaddr={:#x}",
-                count,
-                vaddr.raw()
-            );
-            return None;
-        }
-        // 检查内存压力
-        if get_free_pages() < count * 2 {
-            warn!(
-                "Low memory: free_pages={}, requested={}",
-                get_free_pages(),
-                count
-            );
-            return None;
-        }
         assert!(count > 0, "can't alloc count = 0 in user_task frame_alloc");
         // alloc trackers and map vpn
         let trackers: Vec<_> = frame_alloc_much(count)?
@@ -244,32 +226,12 @@ impl UserTask {
     }
 
     pub fn sbrk(&self, addr: usize) -> usize {
-        /* let curr_page = self.pcb.lock().heap.div_ceil(PAGE_SIZE);
+        let curr_page = self.pcb.lock().heap.div_ceil(PAGE_SIZE);
         let after_page = addr.div_ceil(PAGE_SIZE);
         // 如果需要申请内存
         (curr_page..after_page).for_each(|i| {
             self.frame_alloc(va!(i * PAGE_SIZE), MemType::CodeSection, 1);
         });
-        self.pcb.lock().heap = addr;
-        addr*/
-        // 添加地址有效性检查
-        if addr != 0 && addr < 0x1000 {
-            warn!("Invalid sbrk address: {:#x}", addr);
-            return self.pcb.lock().heap;
-        }
-
-        let curr_page = self.pcb.lock().heap.div_ceil(PAGE_SIZE);
-        let after_page = addr.div_ceil(PAGE_SIZE);
-
-        // 逐页分配，增加错误处理
-        for i in curr_page..after_page {
-            let vaddr = va!(i * PAGE_SIZE);
-            if self.frame_alloc(vaddr, MemType::CodeSection, 1).is_none() {
-                error!("Failed to allocate frame at {:#x}", vaddr.raw());
-                return self.pcb.lock().heap;
-            }
-        }
-
         self.pcb.lock().heap = addr;
         addr
     }
@@ -280,42 +242,30 @@ impl UserTask {
 
     #[inline]
     pub fn thread_exit(&self, exit_code: usize) {
-        info!(
-            "thread_exit start: task_id={}, exit_code={}, pcb_refs={}",
-            self.task_id,
-            exit_code,
-            Arc::strong_count(&self.pcb)
-        );
         let mut tcb_writer = self.tcb.write();
         let uaddr = tcb_writer.clear_child_tid;
         if uaddr != 0 {
-            info!("Clearing child_tid at addr: {:#x}", uaddr);
-            if let Some((addr, flags)) = self.page_table.translate(VirtAddr::from(uaddr)) {
-                info!(
-                    "Translation successful: paddr={:#x}, flags={:?}",
-                    addr.raw(),
-                    flags
-                );
-                // 清理逻辑...
-            } else {
-                warn!("Failed to translate clear_child_tid address: {:#x}", uaddr);
+            debug!("write addr: {:#x}", uaddr);
+            let addr = self
+                .page_table
+                .translate(VirtAddr::from(uaddr))
+                .expect("can't find a valid addr")
+                .0;
+            unsafe {
+                addr.get_mut_ptr::<u32>().write(0);
             }
+            futex_wake(self.pcb.lock().futex_table.clone(), uaddr, 1);
         }
-        info!("thread_exit: setting exit code");
         tcb_writer.thread_exit_code = Some(exit_code as u32);
         let exit_signal = tcb_writer.exit_signal;
         drop(tcb_writer);
-        info!("thread_exit: checking pcb reference count");
-        // Add proper synchronization for memory cleanup
+
+        // recycle memory resouces if the pcb just used by this thread
         if Arc::strong_count(&self.pcb) == 1 {
-            info!("thread_exit: clearing resources (last reference)");
-            let mut pcb = self.pcb.lock();
-            // Clear resources in proper order
-            pcb.memset.clear();
-            pcb.fd_table.clear();
-            pcb.children.clear();
-            pcb.exit_code = Some(exit_code);
-            drop(pcb); // Ensure lock is released before signaling parent
+            self.pcb.lock().memset.clear();
+            self.pcb.lock().fd_table.clear();
+            self.pcb.lock().children.clear();
+            self.pcb.lock().exit_code = Some(exit_code);
 
             if let Some(parent) = self.parent.read().upgrade() {
                 if exit_signal != 0 {
@@ -330,15 +280,16 @@ impl UserTask {
             }
         }
 
-        // Add validation before cleanup
+        // If this is not the main thread, Just exit immediately, don't store any resources.
         if self.task_id != self.process_id {
-            let mut pcb = self.pcb.lock();
-            pcb.children.retain(|x| x.task_id != self.task_id);
-            drop(pcb);
+            self.pcb
+                .lock()
+                .children
+                .retain(|x| x.task_id != self.task_id);
             self.release();
         }
-        info!("thread_exit completed: task_id={}", self.task_id);
     }
+
     #[inline]
     pub fn exit_with_signal(&self, signal: usize) {
         self.exit(128 + signal);
@@ -553,31 +504,27 @@ impl AsyncTask for UserTask {
         let uaddr = tcb_writer.clear_child_tid;
         if uaddr != 0 {
             debug!("write addr: {:#x}", uaddr);
-            // Add validation before memory access
-            if let Some((addr, _)) = self.page_table.translate(VirtAddr::from(uaddr)) {
-                unsafe {
-                    addr.get_mut_ptr::<u32>().write(0);
-                }
-                futex_wake(self.pcb.lock().futex_table.clone(), uaddr, 1);
+            let addr = self
+                .page_table
+                .translate(VirtAddr::from(uaddr))
+                .expect("can't find a valid addr")
+                .0;
+            unsafe {
+                addr.get_mut_ptr::<u32>().write(0);
             }
+            futex_wake(self.pcb.lock().futex_table.clone(), uaddr, 1);
         }
-
-        // Set exit code first
         self.pcb.lock().exit_code = Some(exit_code);
         let exit_signal = tcb_writer.exit_signal;
         drop(tcb_writer);
 
-        // Only cleanup if this is the last reference
+        // recycle memory resouces if the pcb just used by this thread
         if Arc::strong_count(&self.pcb) == 1 {
-            let mut pcb = self.pcb.lock();
-            // Clear in safe order
-            pcb.memset.clear();
-            pcb.fd_table.clear();
-            pcb.children.clear();
-            drop(pcb);
+            self.pcb.lock().memset.clear();
+            self.pcb.lock().fd_table.clear();
+            self.pcb.lock().children.clear();
         }
 
-        // Signal parent after cleanup
         if let Some(parent) = self.parent.read().upgrade() {
             if exit_signal != 0 {
                 parent
@@ -589,7 +536,6 @@ impl AsyncTask for UserTask {
                 parent.tcb.write().signal.add_signal(SignalFlags::SIGCHLD);
             }
         } else {
-            // If no parent, ensure children are cleaned up
             self.pcb.lock().children.clear();
         }
     }

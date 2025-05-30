@@ -2,7 +2,7 @@ use alloc::boxed::Box;
 use async_recursion::async_recursion;
 use executor::{boot_page_table, yield_now, AsyncTask};
 use futures_lite::future;
-use log::{debug, info};
+use log::debug;
 use polyhal_trap::trapframe::TrapFrame;
 use signal::SignalFlags;
 
@@ -74,7 +74,7 @@ impl UserTaskContainer {
 
             // check for task exit status.
             if let Some(exit_code) = self.check_thread_exit() {
-                info!(
+                debug!(
                     "program exit with code: {}  task_id: {}  with  inner",
                     exit_code,
                     self.task.get_task_id()
@@ -99,7 +99,7 @@ impl UserTaskContainer {
             }
 
             if let Some(exit_code) = self.check_thread_exit() {
-                info!(
+                debug!(
                     "program exit with code: {}  task_id: {}  with  inner",
                     exit_code,
                     self.task.get_task_id()
@@ -114,17 +114,7 @@ impl UserTaskContainer {
             }
         }
 
-        info!("exit_task: {}", self.task.get_task_id());
-
-        // Add safety check before switching page table
-        if let Some(exit_code) = self.task.exit_code() {
-            info!(
-                "Task {} exited with code {}",
-                self.task.get_task_id(),
-                exit_code
-            );
-        }
-
+        debug!("exit_task: {}", self.task.get_task_id());
         boot_page_table().change();
     }
 }

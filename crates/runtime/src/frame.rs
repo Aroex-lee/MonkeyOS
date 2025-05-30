@@ -1,8 +1,8 @@
+use core::ops::Deref;
+
 use alloc::vec::Vec;
 use bit_field::{BitArray, BitField};
-use core::ops::Deref;
 use log::info;
-use log::warn;
 use polyhal::{consts::VIRT_ADDR_START, pa, pagetable::PAGE_SIZE, PhysAddr};
 use sync::Mutex;
 
@@ -263,28 +263,11 @@ pub unsafe fn frame_unalloc(paddr: PhysAddr) {
 
 /// 申请一个空闲页表
 pub fn frame_alloc() -> Option<FrameTracker> {
-    let free_count = get_free_pages();
-    if free_count < 10 {
-        warn!("Critical memory shortage: {} pages remaining", free_count);
-        return None;
-    }
-
-    if free_count < 100 {
-        warn!("Low memory warning: {} pages remaining", free_count);
-    }
     FRAME_ALLOCATOR.lock().alloc().map(FrameTracker)
 }
 
 /// 申请多个空闲连续页表
 pub fn frame_alloc_much(pages: usize) -> Option<Vec<FrameTracker>> {
-    let free_count = get_free_pages();
-    if free_count < pages + 50 {
-        warn!(
-            "Insufficient memory for bulk allocation: need {}, have {}",
-            pages, free_count
-        );
-        return None;
-    }
     FRAME_ALLOCATOR.lock().alloc_much(pages)
 }
 

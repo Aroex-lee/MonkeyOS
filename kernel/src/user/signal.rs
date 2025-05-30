@@ -93,10 +93,33 @@ impl UserTaskContainer {
 
         // alloc space for SignalUserContext at stack and align with 16 bytes.
         let sp = (cx_ref[TrapFrameArgs::SP] - 128 - size_of::<SignalUserContext>()) / 16 * 16;
-        if sp < 0x2_0000_0000 || sp >= cx_ref[TrapFrameArgs::SP] {
-            warn!("Invalid signal stack pointer: {:#x}", sp);
+        #[cfg(target_arch = "loongarch64")]
+        {
+            // Check if this is a pthread cancellation scenario
+            let is_pthread_cancel = signal == SignalFlags::SIGCANCEL
+                || signal == SignalFlags::SIGUSR1
+                || signal == SignalFlags::SIGUSR2;
+
+            if is_pthread_cancel {
+                // More permissive bounds for pthread cancellation
+                if sp < 0x1000 || sp >= 0x8000_0000_0000 || sp >= cx_ref[TrapFrameArgs::SP] {
+                    warn!("Invalid pthread signal stack pointer: {:#x}", sp);
+                    return;
+                }
+            } else {
+                // Strict bounds for regular signals to prevent corruption
+                if sp < 0x2_0000_0000 || sp >= cx_ref[TrapFrameArgs::SP] {
+                    warn!("Invalid signal stack pointer: {:#x}", sp);
+                    return;
+                }
+            }
+        }
+
+        /*  if sp < 0x1000 || sp > 0x7fff_ffff_f000 {
+            error!("Invalid stack pointer calculated: {:#x}", sp);
             return;
         }
+        }*/
         info!("New SP: {:#x}, handler: {:#x}", sp, sigaction.handler);
         // 验证栈指针有效性
         if sp < 0x1000 || sp > 0x7fff_ffff_f000 {
