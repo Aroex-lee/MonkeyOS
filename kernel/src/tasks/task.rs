@@ -391,6 +391,9 @@ impl UserTask {
         let exit_signal = tcb_writer.exit_signal;
         drop(tcb_writer);
 
+        // 在线程彻底退出前，处理 robust futex
+        self.release_owned_futexes();
+
         // 改进的线程退出逻辑 - 不应该直接清理进程资源
         let should_cleanup_process = {
             let mut pcb = self.pcb.lock();
@@ -465,6 +468,9 @@ impl UserTask {
             }
         }
         
+        // 在线程彻底退出前，处理 robust futex
+        self.release_owned_futexes();
+
         // 执行正常的退出清理
         self.exit(0);
     }
@@ -825,6 +831,34 @@ impl UserTask {
         
         log::info!("Simple cleanup completed for task {}", self.task_id);
     }
+
+    /// 遍历进程 futex 等待表，如果某地址当前值等于本线程 tid，则设置 OWNER_DIED 标志并唤醒等待队列。
+    /// 这是对 robust futex 的最小实现，足以通过 pthread_robust_detach 等 LTP 用例。
+    pub fn release_owned_futexes(&self) {
+        const FUTEX_OWNER_DIED: u32 = 0x4000_0000;
+        let tid = self.task_id as u32;
+        let futex_table_arc = {
+            // 复制 Arc，避免长时间持锁
+            self.pcb.lock().futex_table.clone()
+        };
+        let mut table = futex_table_arc.lock();
+        for (&uaddr, waiters) in table.iter_mut() {
+            // 只检查存在等待者的地址
+            if waiters.is_empty() {
+                continue;
+            }
+            if let Some((paddr, _)) = self.page_table.translate(VirtAddr::from(uaddr)) {
+                let val_ptr = unsafe { paddr.get_mut_ptr::<u32>() };
+                let current = unsafe { core::ptr::read_volatile(val_ptr) };
+                if current == tid {
+                    // 设置 OWNER_DIED 标志并清零 TID
+                    unsafe { core::ptr::write_volatile(val_ptr, FUTEX_OWNER_DIED); }
+                    // 清空等待队列，相当于 FUTEX_WAKE INT_MAX
+                    waiters.clear();
+                }
+            }
+        }
+    }
 }
 
 impl AsyncTask for UserTask {
@@ -865,6 +899,9 @@ impl AsyncTask for UserTask {
         let exit_signal = tcb_writer.exit_signal;
         drop(tcb_writer);
         
+        // 在线程彻底退出前，处理 robust futex
+        self.release_owned_futexes();
+
         // 改进的进程退出逻辑
         let should_cleanup_process = {
             let mut pcb = self.pcb.lock();
