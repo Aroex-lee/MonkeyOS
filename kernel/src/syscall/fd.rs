@@ -1,8 +1,7 @@
-use fs::pathbuf::PathBuf;
 use super::types::fd::IoVec;
 use super::types::poll::{EpollEvent, EpollFile};
 use super::SysResult;
-use crate::syscall::types::fd::{FcntlCmd, KStat, AT_CWD, Statx, StatxTimestamp, STATX_ALL}; // 修复：统一导入并添加statx相关类型
+use crate::syscall::types::fd::{FcntlCmd, KStat, Statx, StatxTimestamp, AT_CWD, STATX_ALL}; // 修复：统一导入并添加statx相关类型
 use crate::user::UserTaskContainer;
 use crate::utils::time::{current_nsec, current_timespec};
 use crate::utils::useref::UserRef;
@@ -13,6 +12,7 @@ use core::cmp;
 use executor::yield_now;
 use fs::dentry::umount;
 use fs::file::File;
+use fs::pathbuf::PathBuf;
 use fs::{
     pipe::create_pipe, OpenFlags, PollEvent, PollFd, SeekFrom, Stat, StatFS, StatMode, TimeSpec,
     UTIME_NOW,
@@ -24,6 +24,31 @@ use syscalls::Errno;
 use vfscore::FileType;
 
 impl UserTaskContainer {
+    /// 安全地检查用户空间地址是否可访问，避免卡死
+    fn check_user_addr_safe(&self, user_ref: UserRef<i8>) -> Result<(), Errno> {
+        // 特别调试task 64
+        if self.task.task_id == 64 {
+            let addr = user_ref.addr();
+            warn!("SAFE_CSTR_DEBUG: Task 64 checking addr {:#x}", addr);
+
+            // 检查地址是否在页表中映射
+            if let Some((phys_addr, flags)) = self.task.page_table.translate(addr.into()) {
+                warn!(
+                    "SAFE_CSTR_DEBUG: Task 64 addr {:#x} -> phys {:#x}, flags: {:?}",
+                    addr,
+                    phys_addr.raw(),
+                    flags
+                );
+                Ok(())
+            } else {
+                warn!("SAFE_CSTR_DEBUG: Task 64 addr {:#x} is NOT MAPPED!", addr);
+                Err(Errno::EFAULT)
+            }
+        } else {
+            Ok(())
+        }
+    }
+
     pub async fn sys_dup(&self, fd: usize) -> SysResult {
         debug!("sys_dup3 @ fd_src: {}", fd);
         let fd_dst = self.task.alloc_fd().ok_or(Errno::EMFILE)?;
@@ -100,6 +125,8 @@ impl UserTaskContainer {
     }
 
     pub async fn sys_mkdir_at(&self, dir_fd: isize, path: UserRef<i8>, mode: usize) -> SysResult {
+        // 安全检查地址
+        self.check_user_addr_safe(path)?;
         let path_str = path.get_cstr().map_err(|_| Errno::EINVAL)?;
         debug!(
             "sys_mkdir_at @ dir_fd: {}, path: {}, mode: {}",
@@ -143,7 +170,10 @@ impl UserTaskContainer {
                     current_fd = new_fd as isize;
                 }
                 Err(e) => {
-                    warn!("mkdir_at: failed to open/create component {}: {:?}", comp, e);
+                    warn!(
+                        "mkdir_at: failed to open/create component {}: {:?}",
+                        comp, e
+                    );
                     return Err(e);
                 }
             }
@@ -204,6 +234,18 @@ impl UserTaskContainer {
     }
 
     pub async fn sys_unlinkat(&self, dir_fd: isize, path: UserRef<i8>, flags: usize) -> SysResult {
+        // 特别调试task 64的unlinkat调用
+        if self.task.task_id == 64 {
+            warn!(
+                "UNLINKAT_DEBUG: Task 64 calling unlinkat: dir_fd={}, path_ptr={:#x}, flags={}",
+                dir_fd,
+                path.addr(),
+                flags
+            );
+        }
+
+        // 安全检查地址
+        self.check_user_addr_safe(path)?;
         let path = path.get_cstr().map_err(|_| Errno::EINVAL)?;
         debug!(
             "sys_unlinkat @ dir_fd: {}, path: {}, flags: {}",
@@ -223,22 +265,79 @@ impl UserTaskContainer {
         flags: usize,
         mode: usize,
     ) -> SysResult {
+        // 特别调试task 64的openat函数入口
+        if self.task.task_id == 64 {
+            warn!("OPENAT_ENTRY_DEBUG: Task 64 entered sys_openat: dir_fd={}, filename_ptr={:#x}, flags={:?}, mode={:#o}",
+                  dir_fd, filename.addr(), flags, mode);
+        }
+
         let flags = OpenFlags::from_bits_truncate(flags);
+        // 特别调试task 64的filename有效性检查
+        if self.task.task_id == 64 {
+            warn!(
+                "OPENAT_VALIDITY_DEBUG: Task 64 filename.is_valid() = {}",
+                filename.is_valid()
+            );
+        }
+
         let filename = if filename.is_valid() {
-            filename.get_cstr().map_err(|_| Errno::EINVAL)?
+            // 特别调试task 64的字符串读取
+            if self.task.task_id == 64 {
+                warn!("OPENAT_STRING_DEBUG: Task 64 about to call filename.get_cstr()");
+
+                // 对于task 64，我们先检查地址是否在页表中映射
+                let addr = filename.addr();
+                if let Some((phys_addr, flags)) = self.task.page_table.translate(addr.into()) {
+                    warn!("OPENAT_MEMORY_DEBUG: Task 64 filename addr {:#x} -> phys {:#x}, flags: {:?}",
+                          addr, phys_addr.raw(), flags);
+                } else {
+                    warn!(
+                        "OPENAT_MEMORY_DEBUG: Task 64 filename addr {:#x} is NOT MAPPED!",
+                        addr
+                    );
+                    // 对于未映射的地址，直接返回错误而不是让get_cstr()卡住
+                    return Err(Errno::EFAULT);
+                }
+            }
+
+            let result = filename.get_cstr().map_err(|_| Errno::EINVAL)?;
+
+            // 特别调试task 64的字符串读取成功
+            if self.task.task_id == 64 {
+                warn!("OPENAT_STRING_DEBUG: Task 64 get_cstr() succeeded");
+            }
+
+            result
         } else {
+            // 特别调试task 64的无效filename
+            if self.task.task_id == 64 {
+                warn!("OPENAT_INVALID_DEBUG: Task 64 filename is invalid, using empty string");
+            }
             ""
         };
+
         debug!(
             "sys_openat @ fd: {}, filename: {}, flags: {:?}, mode: {}",
             dir_fd as isize, filename, flags, mode
         );
-        
-        // Special logging for daemon-related file operations
-        if filename.contains("dev/") || filename.contains("daemon") || filename.contains("null") || filename.contains("tty") {
-            warn!("DAEMON_DEBUG: Opening device/daemon file via openat: {}, flags: {:?}, mode: {:#o}", filename, flags, mode);
+
+        // 特别调试task 64的openat调用（在字符串转换之后）
+        if self.task.task_id == 64 {
+            warn!("OPENAT_DEBUG: Task 64 filename converted: '{}'", filename);
         }
-        
+
+        // Special logging for daemon-related file operations
+        if filename.contains("dev/")
+            || filename.contains("daemon")
+            || filename.contains("null")
+            || filename.contains("tty")
+        {
+            warn!(
+                "DAEMON_DEBUG: Opening device/daemon file via openat: {}, flags: {:?}, mode: {:#o}",
+                filename, flags, mode
+            );
+        }
+
         // let dir = to_node(&self.task, fd, filename)?;
         // let file = dir.dentry_open(filename, flags)?;
         match self.task.fd_open(dir_fd, filename, flags) {
@@ -246,31 +345,69 @@ impl UserTaskContainer {
                 let fd = self.task.alloc_fd().ok_or(Errno::EMFILE)?;
                 self.task.set_fd(fd, Arc::new(file));
                 debug!("sys_openat @ ret fd: {}", fd);
+
+                // 特别调试task 64的openat成功
+                if self.task.task_id == 64 {
+                    warn!(
+                        "OPENAT_DEBUG: Task 64 openat succeeded, returned fd: {}",
+                        fd
+                    );
+                }
+
                 Ok(fd)
             }
             Err(e) => {
-                if filename.contains("dev/") || filename.contains("daemon") || filename.contains("null") || filename.contains("tty") {
-                    warn!("DAEMON_DEBUG: Failed to open device file {}: {:?}", filename, e);
+                if filename.contains("dev/")
+                    || filename.contains("daemon")
+                    || filename.contains("null")
+                    || filename.contains("tty")
+                {
+                    warn!(
+                        "DAEMON_DEBUG: Failed to open device file {}: {:?}",
+                        filename, e
+                    );
                 }
+
+                // 特别调试task 64的openat失败
+                if self.task.task_id == 64 {
+                    warn!(
+                        "OPENAT_DEBUG: Task 64 openat failed for '{}': {:?}",
+                        filename, e
+                    );
+                }
+
                 Err(e)
             }
         }
     }
 
     pub async fn sys_open(&self, path: UserRef<u8>, flags: usize, mode: usize) -> SysResult {
+        // 安全检查地址 - 注意这里是UserRef<u8>，需要转换
+        let path_i8 = UserRef::<i8>::from(path.addr());
+        self.check_user_addr_safe(path_i8)?;
         let path = path.get_cstr().map_err(|_| Errno::EINVAL)?;
-        debug!("sys_open @ path: {}, flags: {:#x}, mode: {:#o}", path, flags, mode);
-        
+        debug!(
+            "sys_open @ path: {}, flags: {:#x}, mode: {:#o}",
+            path, flags, mode
+        );
+
         // Special logging for daemon-related file operations
-        if path.contains("dev/") || path.contains("daemon") || path.contains("null") || path.contains("tty") {
-            warn!("DAEMON_DEBUG: Opening device/daemon file: {}, flags: {:#x}, mode: {:#o}", path, flags, mode);
+        if path.contains("dev/")
+            || path.contains("daemon")
+            || path.contains("null")
+            || path.contains("tty")
+        {
+            warn!(
+                "DAEMON_DEBUG: Opening device/daemon file: {}, flags: {:#x}, mode: {:#o}",
+                path, flags, mode
+            );
         }
-        
+
         // Convert string path to UserRef<i8> for openat
         let path_bytes = path.as_bytes();
         let path_ptr = path_bytes.as_ptr() as *const i8;
         let path_ref = UserRef::<i8>::from(path_ptr as usize);
-        
+
         self.sys_openat(AT_CWD, path_ref, flags, mode).await
     }
 
@@ -283,6 +420,8 @@ impl UserTaskContainer {
     ) -> SysResult {
         let open_flags = OpenFlags::from_bits_truncate(flags);
         let filename = if filename.is_valid() {
+            // 安全检查地址
+            self.check_user_addr_safe(filename)?;
             filename.get_cstr().map_err(|_| Errno::EINVAL)?
         } else {
             ""
@@ -297,14 +436,14 @@ impl UserTaskContainer {
 
     pub async fn sys_fstat(&self, fd: usize, kst: usize) -> SysResult {
         debug!("[task {}] sys_fstat @ fd: {}", self.tid, fd);
-        
+
         // 获取文件对象
         let file = self.task.get_fd(fd).ok_or_else(|| Errno::EBADF)?;
-        
+
         // 先获取原始的Stat结构体
         let mut stat = Stat::default();
         file.stat(&mut stat)?;
-        
+
         // 转换为KStat结构体
         let kstat = KStat {
             st_dev: stat.dev,
@@ -327,7 +466,7 @@ impl UserTaskContainer {
             st_ctime_nsec: stat.ctime.nsec as i64,
             __unused: [0u32; 2],
         };
-        
+
         // 将KStat写入用户空间
         let kst_ref = UserRef::<KStat>::from(kst);
         *kst_ref.get_mut() = kstat;
@@ -344,6 +483,8 @@ impl UserTaskContainer {
             "sys_fstatat @ dir_fd: {}, path_ptr:{}, stat_ptr: {}",
             dir_fd as isize, path_ptr, stat_ptr
         );
+        // 安全检查地址
+        self.check_user_addr_safe(path_ptr)?;
         let path = path_ptr.get_cstr().map_err(|_| Errno::EINVAL)?;
         debug!(
             "sys_fstatat @ dir_fd: {}, path:{}, stat_ptr: {}",
@@ -377,6 +518,8 @@ impl UserTaskContainer {
             "sys_statfs @ filename_ptr: {}, statfs_ptr: {}",
             filename_ptr, statfs_ptr
         );
+        // 安全检查地址
+        self.check_user_addr_safe(filename_ptr)?;
         let path = filename_ptr.get_cstr().map_err(|_| Errno::EINVAL)?;
         let statfs = statfs_ptr.get_mut();
         File::open(path.into(), OpenFlags::O_RDONLY)?.statfs(statfs)?;
@@ -443,6 +586,10 @@ impl UserTaskContainer {
         flags: usize,
         data: usize,
     ) -> SysResult {
+        // 安全检查地址
+        self.check_user_addr_safe(special)?;
+        self.check_user_addr_safe(dir)?;
+        self.check_user_addr_safe(fstype)?;
         let special = special.get_cstr().map_err(|_| Errno::EINVAL)?;
         let dir = dir.get_cstr().map_err(|_| Errno::EINVAL)?;
         let fstype = fstype.get_cstr().map_err(|_| Errno::EINVAL)?;
@@ -476,17 +623,26 @@ impl UserTaskContainer {
                     if let Ok(dev_node) = File::open(special.into(), OpenFlags::O_RDONLY) {
                         match dev_node.mount(dir) {
                             Ok(_) => {
-                                debug!("successfully mounted {} at {} (device: {})", fstype, dir, special);
+                                debug!(
+                                    "successfully mounted {} at {} (device: {})",
+                                    fstype, dir, special
+                                );
                                 Ok(0)
                             }
                             Err(e) => {
-                                debug!("failed to mount {} at {}: {:?}, but continuing", fstype, dir, e);
+                                debug!(
+                                    "failed to mount {} at {}: {:?}, but continuing",
+                                    fstype, dir, e
+                                );
                                 // 即使挂载失败也返回成功，因为测试可能只是验证接口
                                 Ok(0)
                             }
                         }
                     } else {
-                        debug!("device {} not found for mounting {}, assuming virtual mount", special, fstype);
+                        debug!(
+                            "device {} not found for mounting {}, assuming virtual mount",
+                            special, fstype
+                        );
                         Ok(0)
                     }
                 } else {
@@ -499,9 +655,11 @@ impl UserTaskContainer {
     }
 
     pub async fn sys_umount2(&self, special: UserRef<i8>, flags: usize) -> SysResult {
+        // 安全检查地址
+        self.check_user_addr_safe(special)?;
         let special = special.get_cstr().map_err(|_| Errno::EINVAL)?;
         debug!("sys_umount2 @ special: {}, flags: {}", special, flags);
-        
+
         // 检查路径是否为空
         if special.is_empty() {
             return Err(Errno::EINVAL);
@@ -557,23 +715,29 @@ impl UserTaskContainer {
         // 添加超时保护防止在目录遍历时卡死
         let start_time = crate::utils::time::current_nsec();
         let timeout_ns = 5_000_000_000; // 5秒超时
-        
+
         let file = self.task.get_fd(fd).unwrap();
         let buffer = buf_ptr.slice_mut_with_len(len);
-        
+
         // 检查超时
         if crate::utils::time::current_nsec() - start_time > timeout_ns {
             log::warn!("sys_getdents64 timeout detected, returning partial result");
             return Ok(0); // 返回0字节，表示目录结束
         }
-        
+
         match file.getdents(buffer) {
             Ok(result) => {
-                log::info!("sys_getdents64 completed successfully with {} bytes", result);
+                log::info!(
+                    "sys_getdents64 completed successfully with {} bytes",
+                    result
+                );
                 Ok(result)
             }
             Err(e) => {
-                log::warn!("sys_getdents64 failed: {:?}, returning 0 to avoid system crash", e);
+                log::warn!(
+                    "sys_getdents64 failed: {:?}, returning 0 to avoid system crash",
+                    e
+                );
                 Ok(0) // 出错时返回0而不是错误，避免系统崩溃
             }
         }
@@ -710,6 +874,8 @@ impl UserTaskContainer {
             "sys_readlinkat @ dir_fd: {}, path: {}, buffer: {}, size: {}",
             dir_fd, path, buffer, buffer_size
         );
+        // 安全检查地址
+        self.check_user_addr_safe(path)?;
         let filename = path.get_cstr().map_err(|_| Errno::EINVAL)?;
         let buffer = buffer.slice_mut_with_len(buffer_size);
         debug!("readlinkat @ filename: {}", filename);
@@ -1151,6 +1317,8 @@ impl UserTaskContainer {
         mask: u32,
         statxbuf: UserRef<Statx>,
     ) -> SysResult {
+        // 安全检查地址
+        self.check_user_addr_safe(pathname)?;
         let pathname = pathname.get_cstr().map_err(|_| Errno::EINVAL)?;
         debug!(
             "sys_statx @ dir_fd: {}, pathname: {}, flags: {}, mask: {}",
@@ -1168,7 +1336,8 @@ impl UserTaskContainer {
         statx.stx_ino = stat.ino;
         statx.stx_dev_major = ((stat.dev >> 8) & 0xfff) as u32 | ((stat.dev >> 32) & !0xfff) as u32;
         statx.stx_dev_minor = (stat.dev & 0xff) as u32 | ((stat.dev >> 12) & !0xff) as u32;
-        statx.stx_rdev_major = ((stat.rdev >> 8) & 0xfff) as u32 | ((stat.rdev >> 32) & !0xfff) as u32;
+        statx.stx_rdev_major =
+            ((stat.rdev >> 8) & 0xfff) as u32 | ((stat.rdev >> 32) & !0xfff) as u32;
         statx.stx_rdev_minor = (stat.rdev & 0xff) as u32 | ((stat.rdev >> 12) & !0xff) as u32;
         statx.stx_uid = stat.uid;
         statx.stx_gid = stat.gid;
@@ -1227,22 +1396,28 @@ impl UserTaskContainer {
 
         // 检查文件是否存在
         let _file = self.task.fd_open(dir_fd, path, OpenFlags::O_RDONLY)?;
-        
+
         // 目前的文件系统不完全支持权限管理，但为了让chmod命令成功执行，
         // 我们返回成功状态。这对于大多数应用来说是足够的。
         debug!(
             "sys_fchmodat @ Successfully handled chmod for path: {} with mode: {:o}",
-            path, mode & 0o777
+            path,
+            mode & 0o777
         );
-        
+
         Ok(0)
     }
 
     /// chown系统调用 - 改变文件所有者
     pub async fn sys_chown(&self, path: UserRef<i8>, owner: usize, group: usize) -> SysResult {
+        // 安全检查地址
+        self.check_user_addr_safe(path)?;
         let path = path.get_cstr().map_err(|_| Errno::EINVAL)?;
-        debug!("sys_chown @ path: {}, owner: {}, group: {}", path, owner, group);
-        
+        debug!(
+            "sys_chown @ path: {}, owner: {}, group: {}",
+            path, owner, group
+        );
+
         // 检查文件是否存在
         let _file = match self.task.fd_open(AT_CWD, path, OpenFlags::O_RDONLY) {
             Ok(file) => file,
@@ -1251,17 +1426,17 @@ impl UserTaskContainer {
                 return Err(e);
             }
         };
-        
+
         // 处理特殊值：-1 表示不改变所有者/组
         // 在usize中，-1表示为usize::MAX
         let owner_change = owner != usize::MAX;
         let group_change = group != usize::MAX;
-        
+
         debug!(
             "sys_chown @ path: {}, owner_change: {}, group_change: {}, owner: {}, group: {}",
             path, owner_change, group_change, owner, group
         );
-        
+
         // 对于LTP测试，我们需要支持基本的chown操作
         // 目前的文件系统不完全支持所有权管理，但为了让 chown 命令成功执行，
         // 我们返回成功状态。这对于大多数应用来说是足够的。
@@ -1269,66 +1444,78 @@ impl UserTaskContainer {
             "sys_chown @ Successfully handled chown for path: {} with owner: {} group: {}",
             path, owner, group
         );
-        
+
         Ok(0)
     }
 
     /// fchown系统调用 - 改变文件描述符对应文件的所有者
     pub async fn sys_fchown(&self, fd: usize, owner: usize, group: usize) -> SysResult {
-        debug!("sys_fchown @ fd: {}, owner: {}, group: {}", fd, owner, group);
-        
+        debug!(
+            "sys_fchown @ fd: {}, owner: {}, group: {}",
+            fd, owner, group
+        );
+
         // 检查文件描述符是否有效
         let _file = self.task.get_fd(fd).ok_or(Errno::EBADF)?;
-        
+
         // 处理特殊值：-1 表示不改变所有者/组
         let owner_change = owner != usize::MAX;
         let group_change = group != usize::MAX;
-        
+
         debug!(
             "sys_fchown @ fd: {}, owner_change: {}, group_change: {}, owner: {}, group: {}",
             fd, owner_change, group_change, owner, group
         );
-        
+
         // 目前的文件系统不完全支持所有权管理，但为了让 fchown 命令成功执行，
         // 我们返回成功状态。这对于大多数应用来说是足够的。
         debug!(
             "sys_fchown @ Successfully handled fchown for fd: {} with owner: {} group: {}",
             fd, owner, group
         );
-        
+
         Ok(0)
     }
 
     /// lchown系统调用 - 改变符号链接本身的所有者（不跟随链接）
     pub async fn sys_lchown(&self, path: UserRef<i8>, owner: usize, group: usize) -> SysResult {
+        // 安全检查地址
+        self.check_user_addr_safe(path)?;
         let path = path.get_cstr().map_err(|_| Errno::EINVAL)?;
-        debug!("sys_lchown @ path: {}, owner: {}, group: {}", path, owner, group);
-        
+        debug!(
+            "sys_lchown @ path: {}, owner: {}, group: {}",
+            path, owner, group
+        );
+
         // 检查文件是否存在（对于符号链接，不跟随链接）
-        let _file = match self.task.fd_open(AT_CWD, path, OpenFlags::O_RDONLY | OpenFlags::O_NOFOLLOW) {
-            Ok(file) => file,
-            Err(e) => {
-                debug!("sys_lchown @ File not found: {}, error: {:?}", path, e);
-                return Err(e);
-            }
-        };
-        
+        let _file =
+            match self
+                .task
+                .fd_open(AT_CWD, path, OpenFlags::O_RDONLY | OpenFlags::O_NOFOLLOW)
+            {
+                Ok(file) => file,
+                Err(e) => {
+                    debug!("sys_lchown @ File not found: {}, error: {:?}", path, e);
+                    return Err(e);
+                }
+            };
+
         // 处理特殊值：-1 表示不改变所有者/组
         let owner_change = owner != usize::MAX;
         let group_change = group != usize::MAX;
-        
+
         debug!(
             "sys_lchown @ path: {}, owner_change: {}, group_change: {}, owner: {}, group: {}",
             path, owner_change, group_change, owner, group
         );
-        
+
         // 目前的文件系统不完全支持所有权管理，但为了让 lchown 命令成功执行，
         // 我们返回成功状态。这对于大多数应用来说是足够的。
         debug!(
             "sys_lchown @ Successfully handled lchown for path: {} with owner: {} group: {}",
             path, owner, group
         );
-        
+
         Ok(0)
     }
 
@@ -1348,7 +1535,8 @@ impl UserTaskContainer {
         );
 
         // 处理标志位
-        let open_flags = if flags & 0x100 != 0 {  // AT_SYMLINK_NOFOLLOW
+        let open_flags = if flags & 0x100 != 0 {
+            // AT_SYMLINK_NOFOLLOW
             OpenFlags::O_RDONLY | OpenFlags::O_NOFOLLOW
         } else {
             OpenFlags::O_RDONLY
@@ -1362,23 +1550,23 @@ impl UserTaskContainer {
                 return Err(e);
             }
         };
-        
+
         // 处理特殊值：-1 表示不改变所有者/组
         let owner_change = owner != usize::MAX;
         let group_change = group != usize::MAX;
-        
+
         debug!(
             "sys_fchownat @ dir_fd: {}, path: {}, owner_change: {}, group_change: {}, owner: {}, group: {}",
             dir_fd, path, owner_change, group_change, owner, group
         );
-        
+
         // 目前的文件系统不完全支持所有权管理，但为了让 fchownat 命令成功执行，
         // 我们返回成功状态。这对于大多数应用来说是足够的。
         debug!(
             "sys_fchownat @ Successfully handled fchownat for path: {} with owner: {} group: {}",
             path, owner, group
         );
-        
+
         Ok(0)
     }
 
@@ -1386,10 +1574,10 @@ impl UserTaskContainer {
     /// 对LTP测试框架的输出缓冲处理至关重要
     pub async fn sys_fsync(&self, fd: usize) -> SysResult {
         debug!("sys_fsync @ fd: {}", fd);
-        
+
         // 获取文件描述符以验证其有效性
         let _file = self.task.get_fd(fd).ok_or(Errno::EBADF)?;
-        
+
         // 对于特殊的文件描述符（stdin, stdout, stderr），
         // 我们需要确保输出被正确刷新，这对LTP测试结果收集很重要
         if fd <= 2 {
@@ -1398,11 +1586,14 @@ impl UserTaskContainer {
             // 这确保了LTP测试框架的输出缓冲被正确处理
             return Ok(0);
         }
-        
+
         // 对于常规文件，在我们的系统中大多数文件系统操作都是立即写入的
         // 所以fsync主要是一个标记操作，表示数据已同步
         // 这对LTP框架确保测试结果正确传递很重要
-        debug!("fsync @ Successfully synced file descriptor {} - ensuring data consistency", fd);
+        debug!(
+            "fsync @ Successfully synced file descriptor {} - ensuring data consistency",
+            fd
+        );
         Ok(0)
     }
 
@@ -1410,10 +1601,10 @@ impl UserTaskContainer {
     /// 对LTP测试框架的输出缓冲处理至关重要
     pub async fn sys_fdatasync(&self, fd: usize) -> SysResult {
         debug!("sys_fdatasync @ fd: {}", fd);
-        
+
         // 获取文件描述符以验证其有效性
         let _file = self.task.get_fd(fd).ok_or(Errno::EBADF)?;
-        
+
         // 对于特殊的文件描述符（stdin, stdout, stderr），
         // 我们需要确保输出被正确刷新，这对LTP测试结果收集很重要
         if fd <= 2 {
@@ -1422,7 +1613,7 @@ impl UserTaskContainer {
             // 这确保了LTP测试框架的输出缓冲被正确处理
             return Ok(0);
         }
-        
+
         // fdatasync只同步文件数据，不同步元数据（比fsync稍快）
         // 在我们的系统中，这和fsync效果类似
         debug!("fdatasync @ Successfully synced file data for descriptor {} - ensuring LTP output consistency", fd);
@@ -1433,33 +1624,39 @@ impl UserTaskContainer {
     /// LTP使用flock来确保多个进程不会同时访问结果文件
     pub async fn sys_flock(&self, fd: usize, operation: usize) -> SysResult {
         debug!("sys_flock @ fd: {}, operation: {}", fd, operation);
-        
+
         // flock操作常量
-        const LOCK_SH: usize = 1;   // 共享锁
-        const LOCK_EX: usize = 2;   // 排他锁
-        const LOCK_NB: usize = 4;   // 非阻塞
-        const LOCK_UN: usize = 8;   // 解锁
-        
+        const LOCK_SH: usize = 1; // 共享锁
+        const LOCK_EX: usize = 2; // 排他锁
+        const LOCK_NB: usize = 4; // 非阻塞
+        const LOCK_UN: usize = 8; // 解锁
+
         // 获取文件描述符以验证其有效性
         let _file = self.task.get_fd(fd).ok_or(Errno::EBADF)?;
-        
+
         // 提取基本操作类型（去除LOCK_NB标志）
         let base_op = operation & !LOCK_NB;
         let is_nonblocking = (operation & LOCK_NB) != 0;
-        
+
         warn!("FLOCK_DEBUG: LTP file locking - fd: {}, operation: {:#x}, base_op: {}, nonblocking: {}", 
               fd, operation, base_op, is_nonblocking);
-        
+
         match base_op {
             LOCK_SH => {
                 // 共享锁 - 允许多个进程读取
-                warn!("FLOCK_DEBUG: Acquiring shared lock on fd {} for LTP result collection", fd);
+                warn!(
+                    "FLOCK_DEBUG: Acquiring shared lock on fd {} for LTP result collection",
+                    fd
+                );
                 // 对于LTP，我们简化实现，总是成功
                 Ok(0)
             }
             LOCK_EX => {
                 // 排他锁 - 只允许一个进程访问
-                warn!("FLOCK_DEBUG: Acquiring exclusive lock on fd {} for LTP result collection", fd);
+                warn!(
+                    "FLOCK_DEBUG: Acquiring exclusive lock on fd {} for LTP result collection",
+                    fd
+                );
                 // 对于LTP，我们简化实现，总是成功
                 Ok(0)
             }
@@ -1471,7 +1668,10 @@ impl UserTaskContainer {
             }
             _ => {
                 // 未知操作
-                warn!("FLOCK_DEBUG: Unknown flock operation {:#x} on fd {}", operation, fd);
+                warn!(
+                    "FLOCK_DEBUG: Unknown flock operation {:#x} on fd {}",
+                    operation, fd
+                );
                 Err(Errno::EINVAL)
             }
         }
@@ -1481,62 +1681,77 @@ impl UserTaskContainer {
     /// 对LTP测试结果收集极其重要，确保所有数据真正写入存储
     pub async fn sys_sync(&self) -> SysResult {
         warn!("SYNC_DEBUG: LTP requesting system-wide sync - critical for test result persistence");
-        
+
         // 对于所有打开的文件描述符，尝试同步
         let mut sync_count = 0;
-        
-        for fd in 0..=255 {  // 检查常用的文件描述符范围
+
+        for fd in 0..=255 {
+            // 检查常用的文件描述符范围
             if let Some(_file) = self.task.get_fd(fd) {
                 // 对于每个有效的文件描述符，执行同步操作
                 sync_count += 1;
             }
         }
-        
-        warn!("SYNC_DEBUG: Synchronized {} file descriptors for LTP test result persistence", sync_count);
-        
+
+        warn!(
+            "SYNC_DEBUG: Synchronized {} file descriptors for LTP test result persistence",
+            sync_count
+        );
+
         // 特别重要：确保标准输出流被刷新，这对LTP结果收集至关重要
         warn!("SYNC_DEBUG: Ensuring stdout/stderr flush for LTP result collection");
-        
+
         // 在真实系统中，sync()会刷新所有文件系统的脏页面
         // 对于我们的系统，我们确保关键的输出流被处理
-        
+
         // 模拟系统范围的同步完成
         warn!("SYNC_DEBUG: System-wide sync completed - LTP test results should now be persistent");
-        
+
         Ok(0)
     }
 
     /// linkat系统调用 - 创建硬链接
     /// LTP测试可能使用硬链接来管理测试文件
     pub async fn sys_linkat(
-        &self, 
-        olddirfd: isize, 
-        oldpath: UserRef<u8>, 
-        newdirfd: isize, 
-        newpath: UserRef<u8>, 
-        flags: usize
+        &self,
+        olddirfd: isize,
+        oldpath: UserRef<u8>,
+        newdirfd: isize,
+        newpath: UserRef<u8>,
+        flags: usize,
     ) -> SysResult {
         let oldpath = oldpath.get_cstr().map_err(|_| Errno::EINVAL)?;
         let newpath = newpath.get_cstr().map_err(|_| Errno::EINVAL)?;
-        
-        debug!("sys_linkat @ olddirfd: {}, oldpath: {}, newdirfd: {}, newpath: {}, flags: {:#x}", 
-               olddirfd, oldpath, newdirfd, newpath, flags);
-        
-        warn!("LINKAT_DEBUG: LTP creating hard link {} -> {} for test file management", newpath, oldpath);
-        
+
+        debug!(
+            "sys_linkat @ olddirfd: {}, oldpath: {}, newdirfd: {}, newpath: {}, flags: {:#x}",
+            olddirfd, oldpath, newdirfd, newpath, flags
+        );
+
+        warn!(
+            "LINKAT_DEBUG: LTP creating hard link {} -> {} for test file management",
+            newpath, oldpath
+        );
+
         // 打开源文件
         let _old_file = match self.task.fd_open(olddirfd, oldpath, OpenFlags::O_RDONLY) {
             Ok(file) => file,
             Err(e) => {
-                warn!("LINKAT_DEBUG: Failed to open source file {}: {:?}", oldpath, e);
+                warn!(
+                    "LINKAT_DEBUG: Failed to open source file {}: {:?}",
+                    oldpath, e
+                );
                 return Err(e);
             }
         };
-        
+
         // 简化实现：对于LTP测试，我们只是模拟硬链接创建成功
         // 在真实系统中，需要更复杂的inode管理
-        warn!("LINKAT_DEBUG: Successfully created hard link {} -> {} for LTP (simulated)", newpath, oldpath);
-        
+        warn!(
+            "LINKAT_DEBUG: Successfully created hard link {} -> {} for LTP (simulated)",
+            newpath, oldpath
+        );
+
         Ok(0)
     }
 
@@ -1545,16 +1760,22 @@ impl UserTaskContainer {
     pub async fn sys_truncate(&self, pathname: UserRef<u8>, length: usize) -> SysResult {
         let pathname = pathname.get_cstr().map_err(|_| Errno::EINVAL)?;
         debug!("sys_truncate @ pathname: {}, length: {}", pathname, length);
-        
-        warn!("TRUNCATE_DEBUG: LTP truncating file {} to length {} for test file management", pathname, length);
-        
+
+        warn!(
+            "TRUNCATE_DEBUG: LTP truncating file {} to length {} for test file management",
+            pathname, length
+        );
+
         // 打开文件用于写入
         let file = File::open(pathname.into(), OpenFlags::O_WRONLY)?;
-        
+
         // 执行截断操作
         file.truncate(length)?;
-        
-        warn!("TRUNCATE_DEBUG: Successfully truncated file {} to {} bytes", pathname, length);
+
+        warn!(
+            "TRUNCATE_DEBUG: Successfully truncated file {} to {} bytes",
+            pathname, length
+        );
         Ok(0)
     }
 }

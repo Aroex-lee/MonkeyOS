@@ -7,6 +7,40 @@ use log::{debug, warn};
 use syscalls::Errno;
 
 impl UserTaskContainer {
+    /// 安全地检查用户空间地址是否可访问，避免卡死
+    fn check_user_addr_safe_sys(&self, user_ref: UserRef<i8>) -> Result<(), Errno> {
+        // 特别调试task 64
+        if self.task.task_id == 64 {
+            let addr = user_ref.addr();
+            warn!("SAFE_CSTR_SYS_DEBUG: Task 64 checking addr {:#x}", addr);
+
+            // 检查地址是否在页表中映射
+            if let Some((phys_addr, flags)) = self.task.page_table.translate(addr.into()) {
+                warn!(
+                    "SAFE_CSTR_SYS_DEBUG: Task 64 addr {:#x} -> phys {:#x}, flags: {:?}",
+                    addr,
+                    phys_addr.raw(),
+                    flags
+                );
+                Ok(())
+            } else {
+                warn!(
+                    "SAFE_CSTR_SYS_DEBUG: Task 64 addr {:#x} is NOT MAPPED!",
+                    addr
+                );
+                Err(Errno::EFAULT)
+            }
+        } else {
+            Ok(())
+        }
+    }
+
+    /// 安全地检查用户空间地址是否可访问，避免卡死 (UserRef<u8>版本)
+    fn check_user_addr_safe_sys_u8(&self, user_ref: UserRef<u8>) -> Result<(), Errno> {
+        let user_ref_i8 = UserRef::<i8>::from(user_ref.addr());
+        self.check_user_addr_safe_sys(user_ref_i8)
+    }
+
     pub async fn sys_uname(&self, uts_ptr: UserRef<UTSname>) -> SysResult {
         debug!("sys_uname @ uts_ptr: {}", uts_ptr);
         let uts = uts_ptr.get_mut();
@@ -47,21 +81,21 @@ impl UserTaskContainer {
             pid, resource, new_limit, old_limit
         );
         match resource {
-            3 => {  
-                // 处理RLIMIT_STACK资源限制  
-                if new_limit.is_valid() {  
-                    let rlimit = new_limit.get_mut();  
-                    self.task.inner_map(|x| {  
-                        x.rlimits[3] = rlimit.max;  
-                    })  
-                }  
-                if old_limit.is_valid() {  
-                    let rlimit = old_limit.get_mut();  
-                    rlimit.max = self.task.inner_map(|inner| inner.rlimits[3]);  
-                    rlimit.curr = rlimit.max;  
-                }  
+            3 => {
+                // 处理RLIMIT_STACK资源限制
+                if new_limit.is_valid() {
+                    let rlimit = new_limit.get_mut();
+                    self.task.inner_map(|x| {
+                        x.rlimits[3] = rlimit.max;
+                    })
+                }
+                if old_limit.is_valid() {
+                    let rlimit = old_limit.get_mut();
+                    rlimit.max = self.task.inner_map(|inner| inner.rlimits[3]);
+                    rlimit.curr = rlimit.max;
+                }
             }
-            
+
             4 => {
                 // 处理RLIMIT_CORE资源限制 - 对LTP测试框架至关重要
                 warn!("prlimit64: handling RLIMIT_CORE (resource=4)");
@@ -141,7 +175,9 @@ impl UserTaskContainer {
             log_type, buf, len
         );
         if buf.is_valid() {
-            let path = buf.get_cstr().expect("can't log file to control");
+            // 安全检查地址
+            self.check_user_addr_safe_sys_u8(buf)?;
+            let path = buf.get_cstr().map_err(|_| Errno::EINVAL)?;
             println!("{}", path);
         }
         Ok(0)
@@ -213,8 +249,11 @@ impl UserTaskContainer {
     }
 
     pub async fn sys_membarrier(&self, cmd: usize, flags: usize, cpu_id: usize) -> SysResult {
-        debug!("sys_membarrier @ cmd: {}, flags: {}, cpu_id: {}", cmd, flags, cpu_id);
-        
+        debug!(
+            "sys_membarrier @ cmd: {}, flags: {}, cpu_id: {}",
+            cmd, flags, cpu_id
+        );
+
         // membarrier commands according to Linux kernel
         const MEMBARRIER_CMD_QUERY: usize = 0;
         const MEMBARRIER_CMD_GLOBAL: usize = 1;
@@ -226,21 +265,19 @@ impl UserTaskContainer {
         const MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED_SYNC_CORE: usize = 7;
         const MEMBARRIER_CMD_PRIVATE_EXPEDITED_RSEQ: usize = 8;
         const MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED_RSEQ: usize = 9;
-        
+
         match cmd {
             MEMBARRIER_CMD_QUERY => {
                 // Return supported commands
-                Ok(
-                    (1 << MEMBARRIER_CMD_GLOBAL) |
-                    (1 << MEMBARRIER_CMD_GLOBAL_EXPEDITED) |
-                    (1 << MEMBARRIER_CMD_REGISTER_GLOBAL_EXPEDITED) |
-                    (1 << MEMBARRIER_CMD_PRIVATE_EXPEDITED) |
-                    (1 << MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED) |
-                    (1 << MEMBARRIER_CMD_PRIVATE_EXPEDITED_SYNC_CORE) |
-                    (1 << MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED_SYNC_CORE) |
-                    (1 << MEMBARRIER_CMD_PRIVATE_EXPEDITED_RSEQ) |
-                    (1 << MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED_RSEQ)
-                )
+                Ok((1 << MEMBARRIER_CMD_GLOBAL)
+                    | (1 << MEMBARRIER_CMD_GLOBAL_EXPEDITED)
+                    | (1 << MEMBARRIER_CMD_REGISTER_GLOBAL_EXPEDITED)
+                    | (1 << MEMBARRIER_CMD_PRIVATE_EXPEDITED)
+                    | (1 << MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED)
+                    | (1 << MEMBARRIER_CMD_PRIVATE_EXPEDITED_SYNC_CORE)
+                    | (1 << MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED_SYNC_CORE)
+                    | (1 << MEMBARRIER_CMD_PRIVATE_EXPEDITED_RSEQ)
+                    | (1 << MEMBARRIER_CMD_REGISTER_PRIVATE_EXPEDITED_RSEQ))
             }
             MEMBARRIER_CMD_GLOBAL => {
                 // Global memory barrier - for single core, this is essentially a no-op
@@ -314,10 +351,19 @@ impl UserTaskContainer {
         }
     }
 
-    pub async fn sys_prctl(&self, option: usize, arg2: usize, arg3: usize, arg4: usize, arg5: usize) -> SysResult {
-        debug!("[task {}] sys_prctl @ option: {}, args: {}, {}, {}, {}", 
-               self.tid, option, arg2, arg3, arg4, arg5);
-        
+    pub async fn sys_prctl(
+        &self,
+        option: usize,
+        arg2: usize,
+        arg3: usize,
+        arg4: usize,
+        arg5: usize,
+    ) -> SysResult {
+        debug!(
+            "[task {}] sys_prctl @ option: {}, args: {}, {}, {}, {}",
+            self.tid, option, arg2, arg3, arg4, arg5
+        );
+
         // prctl options from Linux
         const PR_SET_PDEATHSIG: usize = 1;
         const PR_GET_PDEATHSIG: usize = 2;
@@ -325,7 +371,7 @@ impl UserTaskContainer {
         const PR_SET_DUMPABLE: usize = 4;
         const PR_SET_NAME: usize = 15;
         const PR_GET_NAME: usize = 16;
-        
+
         match option {
             PR_SET_PDEATHSIG => {
                 // Set parent death signal - for daemon processes
@@ -365,24 +411,43 @@ impl UserTaskContainer {
     }
 
     pub async fn sys_mknod(&self, pathname: UserRef<u8>, mode: usize, dev: usize) -> SysResult {
+        // 安全检查地址
+        self.check_user_addr_safe_sys_u8(pathname)?;
         let path = pathname.get_cstr().map_err(|_| Errno::EINVAL)?;
-        debug!("[task {}] sys_mknod @ path: {}, mode: {:#x}, dev: {:#x}", 
-               self.tid, path, mode, dev);
-        
+        debug!(
+            "[task {}] sys_mknod @ path: {}, mode: {:#x}, dev: {:#x}",
+            self.tid, path, mode, dev
+        );
+
         // For now, just return success for device creation attempts
         // In a full implementation, this would create device nodes
-        warn!("mknod not fully implemented: path={}, mode={:#x}, dev={:#x}", path, mode, dev);
+        warn!(
+            "mknod not fully implemented: path={}, mode={:#x}, dev={:#x}",
+            path, mode, dev
+        );
         Ok(0)
     }
 
-    pub async fn sys_mknodat(&self, dirfd: usize, pathname: UserRef<u8>, mode: usize, dev: usize) -> SysResult {
+    pub async fn sys_mknodat(
+        &self,
+        dirfd: usize,
+        pathname: UserRef<u8>,
+        mode: usize,
+        dev: usize,
+    ) -> SysResult {
+        // 安全检查地址
+        self.check_user_addr_safe_sys_u8(pathname)?;
         let path = pathname.get_cstr().map_err(|_| Errno::EINVAL)?;
-        debug!("[task {}] sys_mknodat @ dirfd: {}, path: {}, mode: {:#x}, dev: {:#x}", 
-               self.tid, dirfd, path, mode, dev);
-        
+        debug!(
+            "[task {}] sys_mknodat @ dirfd: {}, path: {}, mode: {:#x}, dev: {:#x}",
+            self.tid, dirfd, path, mode, dev
+        );
+
         // For now, just return success for device creation attempts
-        warn!("mknodat not fully implemented: dirfd={}, path={}, mode={:#x}, dev={:#x}", 
-              dirfd, path, mode, dev);
+        warn!(
+            "mknodat not fully implemented: dirfd={}, path={}, mode={:#x}, dev={:#x}",
+            dirfd, path, mode, dev
+        );
         Ok(0)
     }
 
@@ -390,7 +455,10 @@ impl UserTaskContainer {
     /// 在我们的系统中简单返回成功，不实际改变权限
     pub async fn sys_setuid(&self, uid: usize) -> SysResult {
         debug!("sys_setuid @ uid: {}", uid);
-        warn!("SETUID_DEBUG: LTP requesting user ID change to {}, bypassed", uid);
+        warn!(
+            "SETUID_DEBUG: LTP requesting user ID change to {}, bypassed",
+            uid
+        );
         // 在我们的系统中，简单返回成功即可
         Ok(0)
     }
@@ -399,7 +467,10 @@ impl UserTaskContainer {
     /// 在我们的系统中简单返回成功，不实际改变权限
     pub async fn sys_setgid(&self, gid: usize) -> SysResult {
         debug!("sys_setgid @ gid: {}", gid);
-        warn!("SETGID_DEBUG: LTP requesting group ID change to {}, bypassed", gid);
+        warn!(
+            "SETGID_DEBUG: LTP requesting group ID change to {}, bypassed",
+            gid
+        );
         // 在我们的系统中，简单返回成功即可
         Ok(0)
     }

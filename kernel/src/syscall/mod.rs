@@ -22,10 +22,24 @@ type SysResult = Result<usize, Errno>;
 impl UserTaskContainer {
     pub async fn syscall(&self, call_id: usize, args: [usize; 6]) -> Result<usize, Errno> {
         let sysno = Sysno::new(call_id).ok_or(Errno::EINVAL)?;
+
+        // 特别调试task 64的系统调用
+        if self.task.task_id == 64 {
+            warn!(
+                "SYSCALL_DEBUG: Task 64 calling syscall: {:?} ({})",
+                sysno, call_id
+            );
+        }
         match sysno {
             Sysno::getcwd => self.sys_getcwd(args[0].into(), args[1] as _).await,
             Sysno::chdir => self.sys_chdir(args[0].into()).await,
             Sysno::openat => {
+                // 特别调试task 64的openat分发
+                if self.task.task_id == 64 {
+                    warn!("OPENAT_DISPATCH_DEBUG: Task 64 dispatching openat: args[0]={}, args[1]={:#x}, args[2]={}, args[3]={}",
+                          args[0], args[1], args[2], args[3]);
+                }
+
                 self.sys_openat(args[0] as _, args[1].into(), args[2] as _, args[3] as _)
                     .await
             }
@@ -41,7 +55,18 @@ impl UserTaskContainer {
                 self.sys_fchmodat(args[0] as _, args[1].into(), args[2] as _, args[3] as _)
                     .await
             }
-            #[cfg(any(target_arch = "x86_64", target_arch = "x86", target_arch = "mips", target_arch = "mips64", target_arch = "powerpc", target_arch = "powerpc64", target_arch = "sparc", target_arch = "sparc64", target_arch = "s390x", target_arch = "arm"))]
+            #[cfg(any(
+                target_arch = "x86_64",
+                target_arch = "x86",
+                target_arch = "mips",
+                target_arch = "mips64",
+                target_arch = "powerpc",
+                target_arch = "powerpc64",
+                target_arch = "sparc",
+                target_arch = "sparc64",
+                target_arch = "s390x",
+                target_arch = "arm"
+            ))]
             Sysno::chown => {
                 self.sys_chown(args[0].into(), args[1] as _, args[2] as _)
                     .await
@@ -50,26 +75,58 @@ impl UserTaskContainer {
                 self.sys_fchown(args[0] as _, args[1] as _, args[2] as _)
                     .await
             }
-            #[cfg(any(target_arch = "x86_64", target_arch = "x86", target_arch = "mips", target_arch = "mips64", target_arch = "powerpc", target_arch = "powerpc64", target_arch = "sparc", target_arch = "sparc64", target_arch = "s390x", target_arch = "arm"))]
+            #[cfg(any(
+                target_arch = "x86_64",
+                target_arch = "x86",
+                target_arch = "mips",
+                target_arch = "mips64",
+                target_arch = "powerpc",
+                target_arch = "powerpc64",
+                target_arch = "sparc",
+                target_arch = "sparc64",
+                target_arch = "s390x",
+                target_arch = "arm"
+            ))]
             Sysno::lchown => {
                 self.sys_lchown(args[0].into(), args[1] as _, args[2] as _)
                     .await
             }
             Sysno::fchownat => {
-                self.sys_fchownat(args[0] as _, args[1].into(), args[2] as _, args[3] as _, args[4] as _)
-                    .await
+                self.sys_fchownat(
+                    args[0] as _,
+                    args[1].into(),
+                    args[2] as _,
+                    args[3] as _,
+                    args[4] as _,
+                )
+                .await
             }
-            #[cfg(any(target_arch = "x86", target_arch = "arm", target_arch = "powerpc", target_arch = "sparc"))]
+            #[cfg(any(
+                target_arch = "x86",
+                target_arch = "arm",
+                target_arch = "powerpc",
+                target_arch = "sparc"
+            ))]
             Sysno::chown32 => {
                 self.sys_chown(args[0].into(), args[1] as _, args[2] as _)
                     .await
             }
-            #[cfg(any(target_arch = "x86", target_arch = "arm", target_arch = "powerpc", target_arch = "sparc"))]
+            #[cfg(any(
+                target_arch = "x86",
+                target_arch = "arm",
+                target_arch = "powerpc",
+                target_arch = "sparc"
+            ))]
             Sysno::fchown32 => {
                 self.sys_fchown(args[0] as _, args[1] as _, args[2] as _)
                     .await
             }
-            #[cfg(any(target_arch = "x86", target_arch = "arm", target_arch = "powerpc", target_arch = "sparc"))]
+            #[cfg(any(
+                target_arch = "x86",
+                target_arch = "arm",
+                target_arch = "powerpc",
+                target_arch = "sparc"
+            ))]
             Sysno::lchown32 => {
                 self.sys_lchown(args[0].into(), args[1] as _, args[2] as _)
                     .await
@@ -79,8 +136,21 @@ impl UserTaskContainer {
                     .await
             }
             Sysno::write => {
-                self.sys_write(args[0] as _, args[1].into(), args[2] as _)
-                    .await
+                // 特别调试task 64和68的write调用
+                if self.task.task_id == 64 || self.task.task_id == 68 {
+                    warn!("WRITE_DISPATCH_DEBUG: Task {} dispatching write: fd={}, buf={:#x}, count={}",
+                          self.task.task_id, args[0], args[1], args[2]);
+                }
+                let result = self
+                    .sys_write(args[0] as _, args[1].into(), args[2] as _)
+                    .await;
+                if self.task.task_id == 64 || self.task.task_id == 68 {
+                    warn!(
+                        "WRITE_DISPATCH_DEBUG: Task {} write result: {:?}",
+                        self.task.task_id, result
+                    );
+                }
+                result
             }
             Sysno::execve => {
                 self.sys_execve(args[0].into(), args[1].into(), args[2].into())
@@ -107,8 +177,14 @@ impl UserTaskContainer {
                     .await
             }
             Sysno::linkat => {
-                self.sys_linkat(args[0] as _, args[1].into(), args[2] as _, args[3].into(), args[4] as _)
-                    .await
+                self.sys_linkat(
+                    args[0] as _,
+                    args[1].into(),
+                    args[2] as _,
+                    args[3].into(),
+                    args[4] as _,
+                )
+                .await
             }
             Sysno::fstat => self.sys_fstat(args[0] as _, args[1].into()).await,
             Sysno::wait4 => {
@@ -198,8 +274,20 @@ impl UserTaskContainer {
             Sysno::getuid => self.sys_getuid().await,
             Sysno::getpgid => self.sys_getpgid().await,
             Sysno::getsid => self.sys_getsid(args[0] as _).await,
-            Sysno::prctl => self.sys_prctl(args[0] as _, args[1] as _, args[2] as _, args[3] as _, args[4] as _).await,
-            Sysno::mknodat => self.sys_mknodat(args[0] as _, args[1].into(), args[2] as _, args[3] as _).await,
+            Sysno::prctl => {
+                self.sys_prctl(
+                    args[0] as _,
+                    args[1] as _,
+                    args[2] as _,
+                    args[3] as _,
+                    args[4] as _,
+                )
+                .await
+            }
+            Sysno::mknodat => {
+                self.sys_mknodat(args[0] as _, args[1].into(), args[2] as _, args[3] as _)
+                    .await
+            }
             Sysno::ioctl => {
                 self.sys_ioctl(
                     args[0] as _,
@@ -334,7 +422,16 @@ impl UserTaskContainer {
             }
             Sysno::sysinfo => self.sys_info(args[0].into()).await,
             Sysno::msync => self.sys_msync(args[0], args[1], args[2] as _).await,
-            Sysno::exit_group => self.sys_exit_group(args[0]),
+            Sysno::exit_group => {
+                // 特别调试task 64和68的exit_group调用
+                if self.task.task_id == 64 || self.task.task_id == 68 {
+                    warn!(
+                        "EXIT_GROUP_DEBUG: Task {} calling exit_group with code: {}",
+                        self.task.task_id, args[0]
+                    );
+                }
+                self.sys_exit_group(args[0])
+            }
             Sysno::truncate => self.sys_truncate(args[0].into(), args[1] as _).await,
             Sysno::setuid => self.sys_setuid(args[0] as _).await,
             Sysno::setgid => self.sys_setgid(args[0] as _).await,
@@ -351,17 +448,20 @@ impl UserTaskContainer {
                 self.sys_shmctl(args[0] as _, args[1] as _, args[2] as _)
                     .await
             }
-            Sysno::msgget => {
-                self.sys_msgget(args[0] as _, args[1] as _)
-                    .await
-            }
+            Sysno::msgget => self.sys_msgget(args[0] as _, args[1] as _).await,
             Sysno::msgctl => {
                 self.sys_msgctl(args[0] as _, args[1] as _, args[2] as _)
                     .await
             }
             Sysno::msgrcv => {
-                self.sys_msgrcv(args[0] as _, args[1] as _, args[2] as _, args[3] as i64, args[4] as _)
-                    .await
+                self.sys_msgrcv(
+                    args[0] as _,
+                    args[1] as _,
+                    args[2] as _,
+                    args[3] as i64,
+                    args[4] as _,
+                )
+                .await
             }
             Sysno::msgsnd => {
                 self.sys_msgsnd(args[0] as _, args[1] as _, args[2] as _, args[3] as _)
@@ -565,8 +665,8 @@ impl UserTaskContainer {
 
             Sysno::membarrier => {
                 self.sys_membarrier(args[0] as _, args[1] as _, args[2] as _)
-                                          .await
-              }
+                    .await
+            }
             _ => {
                 warn!("unsupported syscall: {}", call_id);
                 Err(Errno::EPERM)

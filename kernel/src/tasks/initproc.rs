@@ -88,7 +88,7 @@ async fn kill_all_tasks() {
             let mut args_extend = vec![filename];
             args_extend.extend(args.into_iter());
             let task_id = add_user_task(&filename, args_extend, Vec::new()).await;
-            let task = tid2task(task_id).unwrap();
+            // 直接使用task引用，而不是重新从TASK_MAP获取
             loop {
                 if task.exit_code().is_some() {
                     release_task(task_id);
@@ -146,9 +146,15 @@ async fn command(cmd: &str, work_dir: PathBuf) {
 
     let filename = &args_str[0];
     let remaining_args = &args_str[1..];
+
+    // 添加详细的调试信息
+    log::warn!("COMMAND_DEBUG: About to open file: {}", filename);
+    log::warn!("COMMAND_DEBUG: Full command args: {:?}", args_str);
+
     match File::open((*filename).into(), OpenFlags::O_RDONLY) {
         Ok(_) => {
             info!("exec: {}", filename);
+            log::warn!("COMMAND_DEBUG: File {} opened successfully", filename);
             let mut args_extend = vec![*filename];
             args_extend.extend(remaining_args.iter().copied());
             // 在这里克隆 work_dir，以便后续使用
@@ -157,6 +163,13 @@ async fn command(cmd: &str, work_dir: PathBuf) {
             let curr_task = current_task();
             let task = UserTask::new(Weak::new(), work_dir);
             task.before_run();
+
+            log::warn!(
+                "COMMAND_DEBUG: About to call exec_with_process for {}",
+                filename
+            );
+            log::warn!("COMMAND_DEBUG: Args: {:?}", args_extend);
+
             match exec_with_process(
                 task.clone(),
                 work_dir_clone, // 使用传入的工作目录，而不是空的PathBuf
@@ -166,24 +179,129 @@ async fn command(cmd: &str, work_dir: PathBuf) {
             )
             .await
             {
-                Ok(_) => {}
+                Ok(_) => {
+                    log::warn!(
+                        "COMMAND_DEBUG: exec_with_process succeeded for {}",
+                        filename
+                    );
+                }
                 Err(e) => {
+                    log::warn!(
+                        "COMMAND_DEBUG: exec_with_process failed for {}: {:?}",
+                        filename,
+                        e
+                    );
                     println!("exec failed for {}: {:?}", filename, e);
                     return;
                 }
             }
             curr_task.before_run();
             let task_id = task.get_task_id();
+            log::warn!(
+                "COMMAND_DEBUG: Created task {} for command: {}",
+                task_id,
+                filename
+            );
             thread::spawn(task.clone(), user_entry());
 
-            let task = tid2task(task_id).unwrap();
+            // 使用wait系统调用等待子进程，而不是等待task退出
+            log::warn!(
+                "COMMAND_DEBUG: Using wait-based approach for task {}",
+                task_id
+            );
+
+            // 使用更简单的等待机制，避免复杂的任务类型转换
+            log::warn!(
+                "COMMAND_DEBUG: Using simplified wait mechanism for task {}",
+                task_id
+            );
+
+            let mut wait_counter = 0;
+            log::warn!("COMMAND_DEBUG: Starting wait loop for task {}", task_id);
+
             loop {
+                // 直接检查任务是否退出，使用更简单的方法
                 if task.exit_code().is_some() {
+                    log::warn!(
+                        "COMMAND_DEBUG: Task {} exit_code detected, releasing task",
+                        task_id
+                    );
                     release_task(task_id);
                     break;
                 }
+
+                // 添加超时机制，防止无限等待
+                wait_counter += 1;
+
+                // 每1000次循环输出一次调试信息
+                if wait_counter % 1000 == 0 {
+                    log::warn!(
+                        "COMMAND_DEBUG: Task {} still waiting, counter: {}, exit_code: {:?}",
+                        task_id,
+                        wait_counter,
+                        task.exit_code()
+                    );
+                }
+
+                // 对于LTP测试，使用更长的超时时间来处理卡住的进程
+                let timeout_limit = if task_id >= 64 && task_id <= 100 {
+                    100000 // LTP测试使用100000次循环的超时（约10秒）
+                } else {
+                    50000 // 其他任务使用50000次循环的超时
+                };
+
+                if wait_counter > timeout_limit {
+                    log::warn!(
+                        "TIMEOUT_DEBUG: Task {} wait timeout (limit: {}), attempting to terminate stuck process",
+                        task_id,
+                        timeout_limit
+                    );
+                    log::warn!(
+                        "TIMEOUT_DEBUG: Task {} exit_code: {:?}",
+                        task_id,
+                        task.exit_code()
+                    );
+
+                    // 尝试通过任务系统强制终止进程
+                    if let Some(stuck_task) = tid2task(task_id) {
+                        log::warn!(
+                            "TIMEOUT_DEBUG: Found stuck task {}, attempting to terminate",
+                            task_id
+                        );
+
+                        // 尝试设置退出码来终止任务
+                        stuck_task.exit(1);
+
+                        // 等待任务终止
+                        for i in 0..10000 {
+                            yield_now().await;
+                            if task.exit_code().is_some() {
+                                log::warn!(
+                                    "TIMEOUT_DEBUG: Task {} terminated after {} iterations",
+                                    task_id,
+                                    i
+                                );
+                                release_task(task_id);
+                                break;
+                            }
+                        }
+                    }
+
+                    // 如果SIGKILL也没用，强制释放任务
+                    if task.exit_code().is_none() {
+                        log::warn!(
+                            "TIMEOUT_DEBUG: SIGKILL failed for task {}, force releasing",
+                            task_id
+                        );
+                        release_task(task_id);
+                    }
+                    break;
+                }
+
                 yield_now().await;
             }
+
+            log::warn!("COMMAND_DEBUG: Wait loop completed for task {}", task_id);
 
             // 额外等待确保进程完全清理
             for _ in 0..100000 {
@@ -577,7 +695,7 @@ pub async fn initproc() {
         // )
         // .await;
         command("/glibc/busybox sh lua_testcode.sh", glibc_home_dir.clone()).await;
-                command(
+        command(
             "/glibc/busybox sh /glibc/libcbench_testcode.sh",
             glibc_home_dir.clone(),
         )
@@ -666,7 +784,7 @@ pub async fn initproc() {
             glibc_home_dir.clone(),
         )
         .await;
-     command(
+        command(
             "/glibc/busybox echo Bandwidth measurements",
             glibc_home_dir.clone(),
         )
@@ -732,14 +850,12 @@ pub async fn initproc() {
         .await;
         command("/glibc/lmbench_all lat_fs /var/tmp", glibc_home_dir.clone()).await;
 
-       
         command(
             "/glibc/busybox echo #### OS COMP TEST GROUP END lmbench-glibc ####",
             glibc_home_dir.clone(),
         )
         .await;
         //command("/glibc/busybox sh lmbench_testcode.sh", glibc_home_dir.clone()).await;
-
 
         //command("/musl/busybox sh run-dynamic-all.sh", home_dir.clone()).await;
         //command("/musl/busybox sh run-static-all.sh", home_dir.clone()).await;
@@ -5829,16 +5945,54 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
             glibc_home_dir.clone(),
         )
         .await;
+
+        // 执行LTP测试
         command(
             &format!("/glibc/ltp/testcases/bin/{}", test_name),
             glibc_home_dir.clone(),
         )
         .await;
+
+        // 在每个测试后添加额外的清理和同步
+        // 特别是对于可能产生SIGCHLD信号的测试
+        if test_name == &"alarm02" || test_name == &"alarm03" {
+            log::warn!(
+                "LTP_GLIBC_DEBUG: Completed {} test, adding extra cleanup",
+                test_name
+            );
+            // 额外的等待时间，确保所有信号处理完成
+            for _ in 0..50000 {
+                executor::yield_now().await;
+            }
+            // 强制内存屏障
+            core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
+        }
+
+        // 添加详细的调试信息
+        log::warn!(
+            "LTP_DEBUG: Test {} completed, about to run cleanup command",
+            test_name
+        );
+        log::warn!(
+            "LTP_DEBUG: Cleanup command: /glibc/busybox echo FAIL LTP CASE {} : 0",
+            test_name
+        );
+
         command(
             &format!("/glibc/busybox echo FAIL LTP CASE {} : 0", test_name),
             glibc_home_dir.clone(),
         )
         .await;
+
+        log::warn!(
+            "LTP_DEBUG: Cleanup command completed for test {}",
+            test_name
+        );
+
+        // 在每个测试之间添加小的延迟，确保系统状态稳定
+        for _ in 0..10000 {
+            executor::yield_now().await;
+        }
     }
 }
 

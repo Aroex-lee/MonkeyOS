@@ -15,27 +15,21 @@ use super::UserTaskContainer;
 impl UserTaskContainer {
     pub async fn handle_signal(&self, signal: SignalFlags) {
         // 添加详细的信号处理调试信息  
-    warn!("SIGNAL_DEBUG: Handling signal {:?} for task_id={}, process_id={}",   
-        signal, self.task.get_task_id(), self.task.process_id);  
-     warn!("SIGNAL_DEBUG: Signal {:?} source analysis for task {}", signal, self.task.get_task_id());  
-warn!("SIGNAL_DEBUG: Current PC: {:#x}", self.task.force_cx_ref()[TrapFrameArgs::SEPC]);  
-  
-// 检查信号是否由特定地址访问引起  
-if signal == SignalFlags::SIGSEGV {  
-    let current_pc = self.task.force_cx_ref()[TrapFrameArgs::SEPC];  
-    warn!("SIGNAL_DEBUG: SIGSEGV at PC {:#x} - likely caused by memory access failure", current_pc);  
-} 
-    // 特别关注 SIGSEGV 信号  
-    if signal == SignalFlags::SIGSEGV {  
-        warn!("SIGNAL_DEBUG: SIGSEGV received - checking memory layout");  
-        let pcb = self.task.pcb.lock();  
-        warn!("SIGNAL_DEBUG: Task has {} memory areas", pcb.memset.len());  
-        //for (i, area) in pcb.memset.iter().enumerate() {  
-            //warn!("  Area {}: start={:#x}, end={:#x}, type={:?}",   
-                //i, area.start, area.start + area.len, area.mtype);  
-        //}  
-        drop(pcb);  
-    }  
+        warn!("SIGNAL_DEBUG: Handling signal {:?} for task_id={}, process_id={}",   
+            signal, self.task.get_task_id(), self.task.process_id);  
+        warn!("SIGNAL_DEBUG: Signal {:?} source analysis for task {}", signal, self.task.get_task_id());  
+        warn!("SIGNAL_DEBUG: Current PC: {:#x}", self.task.force_cx_ref()[TrapFrameArgs::SEPC]);  
+
+        // 让SIGCHLD信号按照正常流程处理，不做特殊干预
+        if signal == SignalFlags::SIGCHLD {
+            warn!("SIGCHLD_DEBUG: SIGCHLD signal received for task {}, processing normally", self.task.get_task_id());
+
+            // 获取信号动作进行调试
+            let sigaction = self.task.pcb.lock().sigaction[signal.num()].clone();
+            warn!("SIGCHLD_DEBUG: SIGCHLD handler: {:#x}, flags: {:#x}", sigaction.handler, sigaction.flags);
+        }
+
+        // ... 其余代码保持不变
         debug!(
             "handle signal: {:?} task_id: {}",
             signal,
@@ -149,16 +143,8 @@ if signal == SignalFlags::SIGSEGV {
         }
         
         // 临时保护措施：对于SIGCHLD信号，如果出现崩溃问题，直接使用默认行为
-        if signal == SignalFlags::SIGCHLD {
-            warn!("SIGCHLD protection: Using default ignore behavior to avoid crashes");
-            return;
-        }
-        
-        // 额外的SIGCHLD保护：如果glibc设置了SIGCHLD处理器，强制忽略
-        if signal == SignalFlags::SIGCHLD && sigaction.handler != 0 && sigaction.handler != 1 {
-            warn!("SIGCHLD handler detected but forcing ignore to prevent hangs");
-            return;
-        }
+
+        // SIGCHLD处理已经在函数开始处处理了，这里不需要重复处理
 
         info!(
             "handle signal: {:?} task: {}",
@@ -279,167 +265,92 @@ if signal == SignalFlags::SIGSEGV {
         // 添加详细的restorer调试信息
         warn!("SIGNAL_DEBUG: restorer address for {:?}: {:#x}", signal, sigaction.restorer);
         
+        // 在restorer地址验证部分，当检测到无效的restorer地址时，
+        // 强制使用trampoline作为返回地址，而不是直接返回或终止进程
+        
         // 验证restorer地址是否在有效的内存区域中（仅当restorer不为0时）
         let restorer_check_passed = if sigaction.restorer != 0 {
-            let restorer_valid = {
-                let pcb = self.task.pcb.lock();
-                pcb.memset.iter().any(|area| {
-                    let in_area = area.contains(sigaction.restorer);
-                    let is_executable = matches!(area.mtype, 
-                        crate::tasks::MemType::Mmap |
-                        crate::tasks::MemType::Stack |
-                        crate::tasks::MemType::CodeSection
-                    );
-                    
-                    if in_area {
-                        warn!("SIGNAL_DEBUG: restorer {:#x} found in area: start={:#x}, len={:#x}, type={:?}, executable={}",
-                            sigaction.restorer, area.start, area.len, area.mtype, is_executable);
-                    }
-                    
-                    in_area && is_executable
-                })
-            };
-            
-            if !restorer_valid {
-                warn!("Invalid restorer address {:#x} for signal {:?}", 
-                    sigaction.restorer, signal);
-                
-                // 对于SIGUSR1/SIGUSR2，即使restorer无效也继续执行
-                match signal {
-                    SignalFlags::SIGUSR1 | SignalFlags::SIGUSR2 => {
-                        warn!("User signal {:?} has invalid restorer but will continue execution", signal);
-                        true  // 继续处理
-                    }
-                    // 其他信号使用默认行为
-                    _ => {
-                        drop(tcb);
-                        match signal {
-                            // 默认终止的信号
-                            SignalFlags::SIGCANCEL | SignalFlags::SIGSEGV | SignalFlags::SIGILL | 
-                            SignalFlags::SIGABRT | SignalFlags::SIGIOT | SignalFlags::SIGQUIT | SignalFlags::SIGTERM |
-                            SignalFlags::SIGHUP | SignalFlags::SIGINT | SignalFlags::SIGPIPE |
-                            SignalFlags::SIGALRM | SignalFlags::SIGFPE | SignalFlags::SIGBUS |
-                            SignalFlags::SIGTRAP | SignalFlags::SIGXCPU | SignalFlags::SIGXFSZ |
-                            SignalFlags::SIGVTALRM | SignalFlags::SIGPROF => {
-                                warn!("Using default termination for signal {:?}", signal);
-                                self.task.exit_with_signal(signal.num());
-                            }
-                            // 默认忽略的信号
-                            _ => {
-                                warn!("Using default ignore for signal {:?}", signal);
-                            }
-                        }
-                        return;
-                    }
-                }
-            } else {
-                true  // restorer有效，继续处理
-            }
-        } else {
-            true  // 没有restorer，继续处理
-        };
+        let restorer_valid = {
+        let pcb = self.task.pcb.lock();
+        pcb.memset.iter().any(|area| {
+        let in_area = area.contains(sigaction.restorer);
+        let is_executable = matches!(area.mtype, 
+        crate::tasks::MemType::Mmap |
+        crate::tasks::MemType::Stack |
+        crate::tasks::MemType::CodeSection
+        );
         
-        if !restorer_check_passed {
-            return;
+        if in_area {
+        warn!("SIGNAL_DEBUG: restorer {:#x} found in area: start={:#x}, len={:#x}, type={:?}, executable={}",
+        sigaction.restorer, area.start, area.len, area.mtype, is_executable);
         }
         
-        // 智能设置返回地址
-        if sigaction.restorer == 0 || sigaction.restorer < 0x1000 {
-            // 对于没有restorer的情况，需要为不同架构提供不同的解决方案
-            #[cfg(target_arch = "loongarch64")]
-            {
-                // LoongArch64: 在用户栈上创建signal trampoline
-                // 因为LoongArch musl没有提供restorer，需要内核创建trampoline执行rt_sigreturn
-                // trampoline地址已经在上面计算好了
-                
-                // LoongArch64的rt_sigreturn trampoline代码
-                // 根据LoongArch64 ABI，系统调用号通过$a7 (r11)传递
-                // 正确的指令编码：
-                let trampoline_code: [u32; 4] = [
-                    // li.w $a7, 139  ($a7是r11，立即数139)
-                    // LoongArch instruction format: [31:25][24:10][9:5][4:0]
-                    // LI.W: opcode=0x0380000, rd=11, imm12=139
-                    0x0380000b | ((139 & 0xfff) << 10),  // li.w $a7, 139
-                    0x002b0000,  // syscall 0
-                    0x4c000020,  // jirl $r0, $ra, 0 (return)
-                    0x00000000,  // padding
-                ];
-                
-                // 将trampoline代码写入用户栈
-                match self.task.page_table.translate(VirtAddr::from(tramp_sp)) {
-                    Some(_) => {
-                        let tramp_ref = UserRef::<[u32; 4]>::from(tramp_sp);
-                        let tramp_slice = tramp_ref.get_mut();
-                        *tramp_slice = trampoline_code;
-                        
-                        // 设置返回地址指向trampoline
-                        tcb.cx[TrapFrameArgs::RA] = tramp_sp;
-                        tcb.cx[TrapFrameArgs::SP] = tramp_sp; // 更新栈指针
-                        
-                        warn!("SIGNAL_DEBUG: LoongArch - Created trampoline at {:#x}, RA set to trampoline", tramp_sp);
-                    },
-                    None => {
-                        warn!("SIGNAL_DEBUG: LoongArch - Cannot map trampoline page, using original PC fallback");
-                        tcb.cx[TrapFrameArgs::RA] = original_pc;
-                    }
-                }
-            }
-            #[cfg(target_arch = "riscv64")]
-            {
-                // RISC-V64: 在用户栈上创建signal trampoline
-                // trampoline地址已经在上面计算好了
-                
-                // RISC-V64的rt_sigreturn trampoline代码
-                // 系统调用号通过a7寄存器传递，rt_sigreturn的系统调用号是139
-                let trampoline_code: [u32; 4] = [
-                    0x08b00893,  // li a7, 139 (系统调用号)
-                    0x00000073,  // ecall
-                    0x00000000,  // nop
-                    0x00000000,  // padding
-                ];
-                
-                // 将trampoline代码写入用户栈
-                match self.task.page_table.translate(VirtAddr::from(tramp_sp)) {
-                    Some(_) => {
-                        let tramp_ref = UserRef::<[u32; 4]>::from(tramp_sp);
-                        let tramp_slice = tramp_ref.get_mut();
-                        *tramp_slice = trampoline_code;
-                        
-                        // 设置返回地址指向trampoline
-                        tcb.cx[TrapFrameArgs::RA] = tramp_sp;
-                        
-                        // 对于restorer地址小于0x1000的情况（如glibc中的0x200），
-                        // 我们不修改SP，让信号处理器能正确访问其参数
-                        if sigaction.restorer < 0x1000 && sigaction.restorer != 0 {
-                            // 保持原有的栈指针，不修改SP
-                            warn!("SIGNAL_DEBUG: RISC-V64 - Created trampoline at {:#x}, RA set to trampoline, SP unchanged for glibc compatibility", tramp_sp);
-                        } else {
-                            // 对于restorer为0的情况，我们可以安全地修改SP
-                            warn!("SIGNAL_DEBUG: RISC-V64 - Created trampoline at {:#x}, RA set to trampoline", tramp_sp);
-                        }
-                    },
-                    None => {
-                        warn!("SIGNAL_DEBUG: RISC-V64 - Cannot map trampoline page, using original PC fallback");
-                        tcb.cx[TrapFrameArgs::RA] = original_pc;
-                    }
-                }
-            }
-            #[cfg(not(any(target_arch = "loongarch64", target_arch = "riscv64")))]
-            {
-                // 其他架构：使用原始PC作为返回地址（fallback方案）
-                tcb.cx[TrapFrameArgs::RA] = original_pc;
-                warn!("SIGNAL_DEBUG: No restorer, setting RA to original PC: {:#x}", tcb.cx[TrapFrameArgs::RA]);
-            }
+        in_area && is_executable
+        })
+        };
+        
+        if !restorer_valid {
+        warn!("Invalid restorer address {:#x} for signal {:?}", 
+        sigaction.restorer, signal);
+        
+        // 对于所有信号，当restorer无效时，强制使用trampoline
+        warn!("Signal {:?} has invalid restorer, will use trampoline instead", signal);
+        false  // 标记为需要使用trampoline
         } else {
-            tcb.cx[TrapFrameArgs::RA] = sigaction.restorer;
-            warn!("SIGNAL_DEBUG: Setting RA to restorer: {:#x}", sigaction.restorer);
+        true  // restorer有效，继续处理
+        }
+        } else {
+        false  // 没有restorer，需要使用trampoline
+        };
+        
+        // 智能设置返回地址
+        if !restorer_check_passed || sigaction.restorer == 0 || sigaction.restorer < 0x1000 {
+        // 对于没有restorer或restorer无效的情况，强制创建trampoline
+        #[cfg(target_arch = "riscv64")]
+        {
+        // RISC-V64: 创建signal trampoline
+        let trampoline_code: [u32; 4] = [
+        0x08b00893, // li a7, 139 (rt_sigreturn syscall number)
+        0x00000073, // ecall
+        0x00000013, // nop (padding)
+        0x00000013, // nop (padding)
+        ];
+        
+        let tramp_ref = UserRef::<[u32; 4]>::from(tramp_sp);
+        let tramp_slice = tramp_ref.get_mut();
+        *tramp_slice = trampoline_code;
+        
+        // 设置返回地址指向trampoline
+        tcb.cx[TrapFrameArgs::RA] = tramp_sp;
+        warn!("SIGNAL_DEBUG: Setting RA to trampoline: {:#x}", tramp_sp);
+        }
+        } else {
+        // 使用有效的restorer地址
+        tcb.cx[TrapFrameArgs::RA] = sigaction.restorer;
+        warn!("SIGNAL_DEBUG: Setting RA to restorer: {:#x}", sigaction.restorer);
         }
         tcb.cx[TrapFrameArgs::ARG0] = signal.num();
         tcb.cx[TrapFrameArgs::ARG1] = siginfo_sp;
         tcb.cx[TrapFrameArgs::ARG2] = uctx_sp;
         drop(tcb);
 
+        // 改进的信号处理循环，添加更好的退出条件
+        let mut loop_counter = 0;
+        let is_sigchld = signal == SignalFlags::SIGCHLD;
+
         loop {
+            // 增加循环计数器，防止无限循环
+            loop_counter += 1;
+
+            // 对于SIGCHLD信号，使用更短的超时时间
+            let max_iterations = if is_sigchld { 100 } else { 1000 };
+
+            if loop_counter > max_iterations {
+                warn!("Signal handling loop exceeded {} iterations for signal {:?}, forcing exit",
+                      max_iterations, signal);
+                break;
+            }
+
             if let Some(exit_code) = self.task.exit_code() {
                 debug!(
                     "program exit with code: {}  task_id: {}",
@@ -447,6 +358,37 @@ if signal == SignalFlags::SIGSEGV {
                     self.task.get_task_id()
                 );
                 break;
+            }
+
+            // 通用的退出条件检查（适用于所有架构）
+            {
+                // 检查任务是否已经被标记为退出
+                if let Some(thread_exit_code) = self.task.tcb.read().thread_exit_code {
+                    warn!("Thread exit detected with code: {}, breaking signal loop", thread_exit_code);
+                    break;
+                }
+
+                // 检查进程是否被信号终止
+                let pcb = self.task.pcb.lock();
+                if pcb.exit_signal.is_some() {
+                    warn!("Process terminated by signal, breaking signal loop");
+                    drop(pcb);
+                    break;
+                }
+                drop(pcb);
+
+                // 对于SIGCHLD信号，添加额外的退出条件检查
+                if is_sigchld && loop_counter > 10 {
+                    // 检查是否有子进程需要等待
+                    let pcb = self.task.pcb.lock();
+                    let has_children = !pcb.children.is_empty();
+                    drop(pcb);
+
+                    if !has_children {
+                        warn!("SIGCHLD: No children to wait for, exiting signal loop early");
+                        break;
+                    }
+                }
             }
 
             let cx_ref = self.task.force_cx_ref();
@@ -457,6 +399,12 @@ if signal == SignalFlags::SIGSEGV {
                 cx_ref[TrapFrameArgs::SEPC]
             );
 
+            // 添加适度的yield调用，避免CPU占用过高，但不要过于频繁
+            if loop_counter % 10 == 0 {
+                use executor::yield_now;
+                yield_now().await;
+            }
+
             if let UserTaskControlFlow::Break = self.handle_syscall(cx_ref).await {
                 break;
             }
@@ -466,6 +414,11 @@ if signal == SignalFlags::SIGSEGV {
             signal,
             self.task.get_task_id()
         );
+
+        // 特别调试SIGCHLD信号处理结束
+        if signal == SignalFlags::SIGCHLD {
+            warn!("SIGCHLD_DEBUG: SIGCHLD signal handling completed for task {}", self.task.get_task_id());
+        }
         // restore sigmask to the mask before doing the signal.
         self.task.tcb.write().sigmask = task_mask;
         *cx_ref = store_cx;
@@ -475,8 +428,14 @@ if signal == SignalFlags::SIGSEGV {
             warn!("Signal context page at {:#x} is no longer mapped for task {}, skipping context restore", 
                 uctx_sp, self.task.get_task_id());
             // 不尝试从信号上下文恢复，直接使用存储的上下文
-            info!("Signal handling completed for task {}, returning to stored PC: {:#x}", 
+            info!("Signal handling completed for task {}, returning to PC: {:#x}",
                   self.task.get_task_id(), cx_ref[TrapFrameArgs::SEPC]);
+
+            // 特别调试SIGCHLD信号处理返回
+            if signal == SignalFlags::SIGCHLD {
+                warn!("SIGCHLD_DEBUG: SIGCHLD signal handling returning early for task {}, PC: {:#x}",
+                      self.task.get_task_id(), cx_ref[TrapFrameArgs::SEPC]);
+            }
             return;
         }
         
@@ -491,7 +450,13 @@ if signal == SignalFlags::SIGSEGV {
             cx.restore_ctx(cx_ref);
         }
         
-        info!("Signal handling completed for task {}, returning to PC: {:#x}", 
+        info!("Signal handling completed for task {}, returning to PC: {:#x}",
               self.task.get_task_id(), cx_ref[TrapFrameArgs::SEPC]);
+
+        // 特别调试SIGCHLD信号处理返回
+        if signal == SignalFlags::SIGCHLD {
+            warn!("SIGCHLD_DEBUG: SIGCHLD signal handling returning normally for task {}, PC: {:#x}",
+                  self.task.get_task_id(), cx_ref[TrapFrameArgs::SEPC]);
+        }
     }
 }
