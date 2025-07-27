@@ -137,15 +137,57 @@ impl UserTaskContainer {
                     .frame_alloc(addr, MemType::Mmap, len.div_ceil(PAGE_SIZE))
                     .ok_or(Errno::EFAULT)?;
             } else {
-                // 匿名私有映射
-                self.task.pcb.lock().memset.push(MemArea {
-                    mtype: MemType::Mmap,
-                    mtrackers: vec![],
-                    file: None,
-                    offset: 0,
-                    start: addr.raw(),
-                    len,
-                });
+                // 改进的匿名私有映射：根据大小决定是否预分配
+                let pages_needed = len.div_ceil(PAGE_SIZE);
+
+                // 对于大块内存分配（超过64KB或16页），尝试预分配部分物理页面
+                // 这样可以避免后续访问时因内存碎片化而分配失败
+                if pages_needed >= 16 || len >= 64 * 1024 {
+                    debug!("Large anonymous mapping ({} pages), attempting pre-allocation", pages_needed);
+
+                    // 尝试预分配一部分页面（25%或至少4页）
+                    let pre_alloc_pages = (pages_needed / 4).max(4).min(pages_needed);
+
+                    if let Some(_) = self.task.frame_alloc(addr, MemType::Mmap, pre_alloc_pages) {
+                        debug!("Pre-allocated {} pages for large anonymous mapping", pre_alloc_pages);
+
+                        // 如果还有剩余页面，创建延迟分配的区域
+                        if pre_alloc_pages < pages_needed {
+                            let remaining_start = addr.raw() + pre_alloc_pages * PAGE_SIZE;
+                            let remaining_len = (pages_needed - pre_alloc_pages) * PAGE_SIZE;
+
+                            self.task.pcb.lock().memset.push(MemArea {
+                                mtype: MemType::Mmap,
+                                mtrackers: vec![],
+                                file: None,
+                                offset: 0,
+                                start: remaining_start,
+                                len: remaining_len,
+                            });
+                        }
+                    } else {
+                        // 预分配失败，回退到完全延迟分配
+                        warn!("Pre-allocation failed for large anonymous mapping, using lazy allocation");
+                        self.task.pcb.lock().memset.push(MemArea {
+                            mtype: MemType::Mmap,
+                            mtrackers: vec![],
+                            file: None,
+                            offset: 0,
+                            start: addr.raw(),
+                            len,
+                        });
+                    }
+                } else {
+                    // 小块内存分配，使用传统的延迟分配
+                    self.task.pcb.lock().memset.push(MemArea {
+                        mtype: MemType::Mmap,
+                        mtrackers: vec![],
+                        file: None,
+                        offset: 0,
+                        start: addr.raw(),
+                        len,
+                    });
+                }
             }
         };
 

@@ -155,6 +155,14 @@ impl UserTask {
     }
 
     pub fn frame_alloc(&self, vaddr: VirtAddr, mtype: MemType, count: usize) -> Option<PhysAddr> {
+        // 记录分配请求的统计信息
+        if count > 16 {
+            let stats = runtime::frame::get_memory_stats();
+            debug!("Large allocation request: {} pages, current memory state:", count);
+            debug!("  Total free pages: {}, Largest free block: {}, Fragmentation: {:.2}%",
+                   stats.free_pages, stats.largest_free_block, stats.fragmentation_ratio * 100.0);
+        }
+
         // 根据内存类型选择合适的权限
         let mapping_flags = match mtype {
             MemType::Stack => MappingFlags::URWX,      // 栈需要读写执行权限
@@ -163,116 +171,257 @@ impl UserTask {
             MemType::Shared => MappingFlags::URWX,     // 共享内存读写执行
             MemType::ShareFile => MappingFlags::URW,   // 共享文件读写
         };
-        
-        // 根据修复记忆，为MemType::Mmap的批量分配添加特殊策略和fallback机制
-        if mtype == MemType::Mmap && count > 1 {
-            // 对于批量MemType::Mmap分配，使用frame_alloc_much确保连续分配
-            if let Some(trackers) = frame_alloc_much(count) {
-                let ppn = trackers[0].0;
-                // 手动构建连续的MapTrack
-                let map_trackers: Vec<_> = trackers
-                    .into_iter()
-                    .enumerate()
-                    .map(|(i, x)| {
-                        let vaddr_i = match vaddr.raw() == 0 {
-                            true => vaddr,
-                            false => va!(vaddr.raw() + i * PAGE_SIZE),
-                        };
-                        MapTrack {
-                            vaddr: vaddr_i,
-                            tracker: Arc::new(x),
-                            rwx: 0,
-                        }
-                    })
-                    .collect();
-                
-                // 映射到页表
-                if vaddr.raw() != 0 {
-                    map_trackers
-                        .iter()
-                        .filter(|x| x.vaddr.raw() != 0)
-                        .for_each(|x| self.map(x.tracker.0, x.vaddr, mapping_flags));
+
+        // 改进的内存分配策略：根据分配大小选择不同策略
+        if count > 1 {
+            // 对于大块分配（超过32页），使用专门的大块分配策略
+            if count >= 32 {
+                debug!("Large allocation request: {} pages, using specialized strategy", count);
+                if let Some(trackers) = runtime::frame::try_large_allocation(count) {
+                    return self.create_memory_area_from_trackers(
+                        trackers, vaddr, mtype, mapping_flags, count
+                    );
                 }
-                
-                // 添加到内存集合
-                let mut inner = self.pcb.lock();
-                inner.memset.push(MemArea {
-                    mtype,
-                    mtrackers: map_trackers,
-                    file: None,
-                    offset: 0,
-                    start: vaddr.raw(),
-                    len: count * PAGE_SIZE,
-                });
-                return Some(ppn);
             } else {
-                // fallback: 如果连续分配失败，尝试分段分配
-                warn!("Continuous allocation failed for {} pages, trying segmented allocation", count);
-                
-                // 尝试分段分配：将大的分配请求分解为较小的段
-                let mut allocated_trackers = Vec::new();
-                let mut remaining = count;
-                let mut current_vaddr = vaddr;
-                
-                while remaining > 0 {
-                    // 尝试分配当前剩余页数的一半，但至少1页，最多16页
-                    let segment_size = (remaining / 2).max(1).min(16);
-                    
-                    if let Some(trackers) = frame_alloc_much(segment_size) {
-                        for (i, tracker) in trackers.into_iter().enumerate() {
-                            let vaddr_i = if current_vaddr.raw() == 0 {
-                                current_vaddr
-                            } else {
-                                va!(current_vaddr.raw() + i * PAGE_SIZE)
-                            };
-                            
-                            allocated_trackers.push(MapTrack {
-                                vaddr: vaddr_i,
-                                tracker: Arc::new(tracker),
-                                rwx: 0,
-                            });
-                        }
-                        
-                        remaining -= segment_size;
-                        if current_vaddr.raw() != 0 {
-                            current_vaddr = va!(current_vaddr.raw() + segment_size * PAGE_SIZE);
-                        }
-                    } else {
-                        // 如果连分段分配也失败，释放已分配的内存并返回None
-                        warn!("Segmented allocation also failed, releasing {} allocated pages", allocated_trackers.len());
-                        return None;
-                    }
-                }
-                
-                if !allocated_trackers.is_empty() {
-                    let ppn = allocated_trackers[0].tracker.0;
-                    
-                    // 映射到页表
-                    if vaddr.raw() != 0 {
-                        allocated_trackers
-                            .iter()
-                            .filter(|x| x.vaddr.raw() != 0)
-                            .for_each(|x| self.map(x.tracker.0, x.vaddr, mapping_flags));
-                    }
-                    
-                    // 添加到内存集合
-                    let mut inner = self.pcb.lock();
-                    inner.memset.push(MemArea {
-                        mtype,
-                        mtrackers: allocated_trackers,
-                        file: None,
-                        offset: 0,
-                        start: vaddr.raw(),
-                        len: count * PAGE_SIZE,
-                    });
-                    
-                    info!("Successfully allocated {} pages using segmented allocation", count);
-                    return Some(ppn);
+                // 中等大小分配，首先尝试连续分配
+                if let Some(trackers) = frame_alloc_much(count) {
+                    return self.create_memory_area_from_trackers(
+                        trackers, vaddr, mtype, mapping_flags, count
+                    );
                 }
             }
+
+            // 连续分配失败，尝试智能分段分配
+            warn!("Continuous allocation failed for {} pages, trying intelligent segmented allocation", count);
+
+            if let Some(ppn) = self.try_segmented_allocation(vaddr, mtype, count, mapping_flags) {
+                return Some(ppn);
+            }
+
+            // 分段分配也失败，尝试单页分配作为最后手段
+            warn!("Segmented allocation failed, trying single-page allocation for {} pages", count);
+            return self.try_single_page_allocation(vaddr, mtype, count, mapping_flags);
         }
-        
+
+        // 单页分配直接使用原有逻辑
         self.map_frames(vaddr, mtype, count, None, 0, vaddr.raw(), count * PAGE_SIZE, mapping_flags)
+    }
+
+    /// 从trackers创建内存区域的辅助函数
+    fn create_memory_area_from_trackers(
+        &self,
+        trackers: Vec<runtime::frame::FrameTracker>,
+        vaddr: VirtAddr,
+        mtype: MemType,
+        mapping_flags: MappingFlags,
+        count: usize,
+    ) -> Option<PhysAddr> {
+        let ppn = trackers[0].0;
+
+        // 构建MapTrack
+        let map_trackers: Vec<_> = trackers
+            .into_iter()
+            .enumerate()
+            .map(|(i, x)| {
+                let vaddr_i = match vaddr.raw() == 0 {
+                    true => vaddr,
+                    false => va!(vaddr.raw() + i * PAGE_SIZE),
+                };
+                MapTrack {
+                    vaddr: vaddr_i,
+                    tracker: Arc::new(x),
+                    rwx: 0,
+                }
+            })
+            .collect();
+
+        // 映射到页表
+        if vaddr.raw() != 0 {
+            map_trackers
+                .iter()
+                .filter(|x| x.vaddr.raw() != 0)
+                .for_each(|x| self.map(x.tracker.0, x.vaddr, mapping_flags));
+        }
+
+        // 添加到内存集合
+        let mut inner = self.pcb.lock();
+        inner.memset.push(MemArea {
+            mtype,
+            mtrackers: map_trackers,
+            file: None,
+            offset: 0,
+            start: vaddr.raw(),
+            len: count * PAGE_SIZE,
+        });
+
+        Some(ppn)
+    }
+
+    /// 智能分段分配策略
+    fn try_segmented_allocation(
+        &self,
+        vaddr: VirtAddr,
+        mtype: MemType,
+        count: usize,
+        mapping_flags: MappingFlags,
+    ) -> Option<PhysAddr> {
+        let mut allocated_trackers = Vec::new();
+        let mut remaining = count;
+        let mut current_vaddr = vaddr;
+
+        // 智能分段大小计算：从大到小尝试
+        let segment_sizes = self.calculate_segment_sizes(remaining);
+
+        for &max_segment_size in &segment_sizes {
+            while remaining > 0 {
+                let segment_size = remaining.min(max_segment_size);
+
+                if let Some(trackers) = frame_alloc_much(segment_size) {
+                    // 成功分配一段
+                    for (i, tracker) in trackers.into_iter().enumerate() {
+                        let vaddr_i = if current_vaddr.raw() == 0 {
+                            current_vaddr
+                        } else {
+                            va!(current_vaddr.raw() + i * PAGE_SIZE)
+                        };
+
+                        allocated_trackers.push(MapTrack {
+                            vaddr: vaddr_i,
+                            tracker: Arc::new(tracker),
+                            rwx: 0,
+                        });
+                    }
+
+                    remaining -= segment_size;
+                    if current_vaddr.raw() != 0 {
+                        current_vaddr = va!(current_vaddr.raw() + segment_size * PAGE_SIZE);
+                    }
+                } else {
+                    // 当前分段大小失败，尝试下一个更小的分段大小
+                    break;
+                }
+            }
+
+            // 如果已经分配完成，跳出循环
+            if remaining == 0 {
+                break;
+            }
+        }
+
+        if remaining > 0 {
+            // 分段分配失败，清理已分配的内存
+            warn!("Segmented allocation failed, {} pages remaining unallocated", remaining);
+            return None;
+        }
+
+        if !allocated_trackers.is_empty() {
+            let ppn = allocated_trackers[0].tracker.0;
+
+            // 映射到页表
+            if vaddr.raw() != 0 {
+                allocated_trackers
+                    .iter()
+                    .filter(|x| x.vaddr.raw() != 0)
+                    .for_each(|x| self.map(x.tracker.0, x.vaddr, mapping_flags));
+            }
+
+            // 添加到内存集合
+            let mut inner = self.pcb.lock();
+            inner.memset.push(MemArea {
+                mtype,
+                mtrackers: allocated_trackers,
+                file: None,
+                offset: 0,
+                start: vaddr.raw(),
+                len: count * PAGE_SIZE,
+            });
+
+            info!("Successfully allocated {} pages using intelligent segmented allocation", count);
+            return Some(ppn);
+        }
+
+        None
+    }
+
+    /// 计算智能分段大小序列
+    fn calculate_segment_sizes(&self, total_pages: usize) -> Vec<usize> {
+        let mut sizes = Vec::new();
+
+        // 根据总页数动态计算分段大小
+        if total_pages >= 256 {
+            sizes.extend_from_slice(&[128, 64, 32, 16, 8, 4, 2, 1]);
+        } else if total_pages >= 64 {
+            sizes.extend_from_slice(&[32, 16, 8, 4, 2, 1]);
+        } else if total_pages >= 16 {
+            sizes.extend_from_slice(&[16, 8, 4, 2, 1]);
+        } else {
+            sizes.extend_from_slice(&[8, 4, 2, 1]);
+        }
+
+        sizes
+    }
+
+    /// 单页分配作为最后手段
+    fn try_single_page_allocation(
+        &self,
+        vaddr: VirtAddr,
+        mtype: MemType,
+        count: usize,
+        mapping_flags: MappingFlags,
+    ) -> Option<PhysAddr> {
+        let mut allocated_trackers = Vec::new();
+        let mut current_vaddr = vaddr;
+
+        for i in 0..count {
+            if let Some(tracker) = runtime::frame::frame_alloc() {
+                let vaddr_i = if current_vaddr.raw() == 0 {
+                    current_vaddr
+                } else {
+                    va!(current_vaddr.raw() + i * PAGE_SIZE)
+                };
+
+                allocated_trackers.push(MapTrack {
+                    vaddr: vaddr_i,
+                    tracker: Arc::new(tracker),
+                    rwx: 0,
+                });
+
+                if current_vaddr.raw() != 0 {
+                    current_vaddr = va!(current_vaddr.raw() + PAGE_SIZE);
+                }
+            } else {
+                warn!("Single-page allocation failed at page {}/{}", i + 1, count);
+                return None;
+            }
+        }
+
+        if !allocated_trackers.is_empty() {
+            let ppn = allocated_trackers[0].tracker.0;
+
+            // 映射到页表
+            if vaddr.raw() != 0 {
+                allocated_trackers
+                    .iter()
+                    .filter(|x| x.vaddr.raw() != 0)
+                    .for_each(|x| self.map(x.tracker.0, x.vaddr, mapping_flags));
+            }
+
+            // 添加到内存集合
+            let mut inner = self.pcb.lock();
+            inner.memset.push(MemArea {
+                mtype,
+                mtrackers: allocated_trackers,
+                file: None,
+                offset: 0,
+                start: vaddr.raw(),
+                len: count * PAGE_SIZE,
+            });
+
+            info!("Successfully allocated {} pages using single-page allocation", count);
+            return Some(ppn);
+        }
+
+        None
     }
 
     pub fn map_frames(
@@ -354,12 +503,33 @@ impl UserTask {
     }
 
     pub fn sbrk(&self, addr: usize) -> usize {
-        let curr_page = self.pcb.lock().heap.div_ceil(PAGE_SIZE);
+        let curr_heap = self.pcb.lock().heap;
+        let curr_page = curr_heap.div_ceil(PAGE_SIZE);
         let after_page = addr.div_ceil(PAGE_SIZE);
-        // 如果需要申请内存，使用正确的MemType::Mmap而非CodeSection
-        (curr_page..after_page).for_each(|i| {
-            self.frame_alloc(va!(i * PAGE_SIZE), MemType::Mmap, 1);
-        });
+
+        if after_page > curr_page {
+            let pages_needed = after_page - curr_page;
+            let start_vaddr = va!(curr_page * PAGE_SIZE);
+
+            // 改进的sbrk：批量分配内存而不是逐页分配
+            if pages_needed > 1 {
+                // 对于多页分配，使用改进的frame_alloc
+                if self.frame_alloc(start_vaddr, MemType::Mmap, pages_needed).is_none() {
+                    warn!("sbrk: Failed to allocate {} pages for heap expansion", pages_needed);
+                    return curr_heap; // 分配失败，返回当前堆大小
+                }
+            } else {
+                // 单页分配
+                if self.frame_alloc(start_vaddr, MemType::Mmap, 1).is_none() {
+                    warn!("sbrk: Failed to allocate single page for heap expansion");
+                    return curr_heap;
+                }
+            }
+
+            debug!("sbrk: Successfully expanded heap from {:#x} to {:#x} ({} pages)",
+                   curr_heap, addr, pages_needed);
+        }
+
         self.pcb.lock().heap = addr;
         addr
     }
