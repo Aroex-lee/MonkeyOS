@@ -1440,10 +1440,7 @@ impl UserTaskContainer {
             return Err(Errno::EFAULT);
         }
 
-        // 为兼容 BusyBox/老旧 libc 的回退路径，暂时禁用 statx，让用户态回退到 fstatat：
-        // 这样可以快速避开潜在的 ABI/布局不一致导致的段错误。
-        log::warn!("STATX_DEBUG: returning ENOSYS to trigger libc fallback to fstatat");
-        return Err(Errno::ENOSYS);
+        // 最小实现：不再返回 ENOSYS，避免上层无法正确回退或直接失败
 
         // 解析 flags（仅处理关键位）：
         let at_nofollow = (flags & 0x100) != 0;   // AT_SYMLINK_NOFOLLOW
