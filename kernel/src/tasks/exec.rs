@@ -163,6 +163,21 @@ pub async fn exec_with_process(
     let path = curr_dir.join(&path);
 
     let user_task = task.clone();
+
+    // 在加载新镜像前，先处理 close-on-exec：关闭带有 O_CLOEXEC 的文件描述符
+    // 这可确保如 lmbench 的管道握手在子进程 exec 后正确看到 EOF
+    {
+        use vfscore::OpenFlags;
+        let mut pcb = user_task.pcb.lock();
+        for fd_idx in 0..pcb.fd_table.0.len() {
+            if let Some(file) = pcb.fd_table.0[fd_idx].as_ref() {
+                let flags = file.flags.lock().clone();
+                if flags.contains(OpenFlags::O_CLOEXEC) {
+                    pcb.fd_table.0[fd_idx] = None;
+                }
+            }
+        }
+    }
     
     // 修复：在清空内存集合之前先恢复到干净的页表状态
     // 这避免了页表指向已经清空的内存区域，防止riscv架构下的内核页错误

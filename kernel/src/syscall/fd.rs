@@ -44,30 +44,13 @@ impl UserTaskContainer {
     }
 
     pub async fn sys_read(&self, fd: usize, buf_ptr: UserRef<u8>, count: usize) -> SysResult {
-        error!(
+        debug!(
             "[task {}] sys_read @ fd: {} buf_ptr: {:?} count: {}",
             self.tid, fd as isize, buf_ptr, count
         );
-        error!{"start slice"}
         let buffer = buf_ptr.slice_mut_with_len(count);
-        error!{"finish slice"}
         let file = self.task.get_fd(fd).ok_or(Errno::EBADF)?;
-        // 读取前刷新，避免读取到旧缓存
-        let _ = file.flush();
-        // 显式使用 readat + 手动推进偏移，并做一次双读校验（选择第二次结果）
-        let cur = file.seek(vfscore::SeekFrom::CURRENT(0))?;
-        let mut tmp1 = vec![0u8; count];
-        let n1 = file.readat(cur, &mut tmp1)?;
-        let mut n = n1;
-        let mut tmp2 = vec![0u8; n1];
-        let n2 = if n1 > 0 { file.readat(cur, &mut tmp2)? } else { 0 };
-        if n2 > 0 {
-            n = core::cmp::min(n1, n2);
-            buffer[..n].copy_from_slice(&tmp2[..n]);
-        } else if n1 > 0 {
-            buffer[..n1].copy_from_slice(&tmp1[..n1]);
-        }
-        let _ = file.seek(vfscore::SeekFrom::SET(cur + n));
+        let n = file.async_read(buffer).await?;
         Ok(n)
     }
 
@@ -326,7 +309,7 @@ impl UserTaskContainer {
         // 先获取原始的Stat结构体
         let mut stat = Stat::default();
         file.stat(&mut stat)?;
-        
+
         // 转换为KStat结构体
         let kstat = KStat {
             st_dev: stat.dev,
@@ -360,7 +343,7 @@ impl UserTaskContainer {
         &self,
         dir_fd: isize,
         path_ptr: UserRef<i8>,
-        stat_ptr: UserRef<Stat>,
+        stat_ptr: UserRef<KStat>,
     ) -> SysResult {
         debug!(
             "sys_fstatat @ dir_fd: {}, path_ptr:{}, stat_ptr: {}",
@@ -371,12 +354,47 @@ impl UserTaskContainer {
             "sys_fstatat @ dir_fd: {}, path:{}, stat_ptr: {}",
             dir_fd as isize, path, stat_ptr
         );
-        let stat = stat_ptr.get_mut();
-
+        // 先获取内核内部 Stat，再转换为用户 ABI 的 KStat
+        let mut kstat_inner = Stat::default();
         self.task
             .fd_open(dir_fd, path, OpenFlags::O_RDONLY)?
-            .stat(stat)?;
-        stat.mode |= StatMode::OWNER_MASK;
+            .stat(&mut kstat_inner)?;
+
+        // 转换为 KStat（恢复为直接映射，不再规范化）
+        let kstat = KStat {
+            st_dev: kstat_inner.dev,
+            st_ino: kstat_inner.ino,
+            st_mode: kstat_inner.mode.bits(),
+            st_nlink: kstat_inner.nlink,
+            st_uid: kstat_inner.uid,
+            st_gid: kstat_inner.gid,
+            st_rdev: kstat_inner.rdev,
+            __pad: kstat_inner.__pad,
+            st_size: kstat_inner.size,
+            st_blksize: kstat_inner.blksize,
+            __pad2: kstat_inner.__pad2,
+            st_blocks: kstat_inner.blocks,
+            st_atime_sec: kstat_inner.atime.sec as i64,
+            st_atime_nsec: kstat_inner.atime.nsec as i64,
+            st_mtime_sec: kstat_inner.mtime.sec as i64,
+            st_mtime_nsec: kstat_inner.mtime.nsec as i64,
+            st_ctime_sec: kstat_inner.ctime.sec as i64,
+            st_ctime_nsec: kstat_inner.ctime.nsec as i64,
+            __unused: [0u32; 2],
+        };
+
+        let out = stat_ptr.get_mut();
+        *out = kstat;
+
+        // 日志：打印路径与关键字段（保留）
+        log::info!(
+            "FSTATAT_DEBUG: path={} mode={:#o} size={} blksize={} blocks={}",
+            path,
+            kstat_inner.mode.bits(),
+            kstat_inner.size,
+            kstat_inner.blksize,
+            kstat_inner.blocks
+        );
         Ok(0)
     }
 
@@ -405,17 +423,31 @@ impl UserTaskContainer {
         Ok(0)
     }
 
-    pub async fn sys_pipe2(&self, fds_ptr: UserRef<u32>, _unknown: usize) -> SysResult {
-        debug!("sys_pipe2 @ fds_ptr: {}, _unknown: {}", fds_ptr, _unknown);
+    pub async fn sys_pipe2(&self, fds_ptr: UserRef<u32>, flags_bits: usize) -> SysResult {
+        debug!("sys_pipe2 @ fds_ptr: {}, flags: {:#x}", fds_ptr, flags_bits);
         let fds = fds_ptr.slice_mut_with_len(2);
 
         let (rx, tx) = create_pipe();
+        let mut rx_file = File::new_dev(rx);
+        let mut tx_file = File::new_dev(tx);
+
+        // 处理 pipe2 的 flags：O_CLOEXEC, O_NONBLOCK（其余忽略）
+        let flags = vfscore::OpenFlags::from_bits_truncate(flags_bits);
+        if flags.contains(vfscore::OpenFlags::O_CLOEXEC) {
+            *rx_file.flags.lock() |= vfscore::OpenFlags::O_CLOEXEC;
+            *tx_file.flags.lock() |= vfscore::OpenFlags::O_CLOEXEC;
+        }
+        if flags.contains(vfscore::OpenFlags::O_NONBLOCK) {
+            *rx_file.flags.lock() |= vfscore::OpenFlags::O_NONBLOCK;
+            *tx_file.flags.lock() |= vfscore::OpenFlags::O_NONBLOCK;
+        }
+
         let rx_fd = self.task.alloc_fd().ok_or(Errno::ENFILE)?;
-        self.task.set_fd(rx_fd, File::new_dev(rx));
+        self.task.set_fd(rx_fd, rx_file);
         fds[0] = rx_fd as u32;
 
         let tx_fd = self.task.alloc_fd().ok_or(Errno::ENFILE)?;
-        self.task.set_fd(tx_fd, File::new_dev(tx));
+        self.task.set_fd(tx_fd, tx_file);
         fds[1] = tx_fd as u32;
 
         debug!("sys_pipe2 ret: {} {}", rx_fd as u32, tx_fd as u32);
@@ -590,27 +622,37 @@ impl UserTaskContainer {
             self.tid, fd, buf_ptr, len
         );
 
-        // 添加超时保护防止在目录遍历时卡死
-        let start_time = crate::utils::time::current_nsec();
-        let timeout_ns = 5_000_000_000; // 5秒超时
-        
-        let file = self.task.get_fd(fd).unwrap();
-        let buffer = buf_ptr.slice_mut_with_len(len);
-        
-        // 检查超时
-        if crate::utils::time::current_nsec() - start_time > timeout_ns {
-            log::warn!("sys_getdents64 timeout detected, returning partial result");
-            return Ok(0); // 返回0字节，表示目录结束
+        // 基本参数校验
+        if len == 0 {
+            // 与 Linux 语义一致：count 为 0 直接返回 0
+            return Ok(0);
         }
-        
+        if !buf_ptr.is_valid() {
+            log::warn!("sys_getdents64: invalid user buffer pointer");
+            return Err(Errno::EFAULT);
+        }
+
+        let file = self.task.get_fd(fd).ok_or(Errno::EBADF)?;
+
+        // 获取用户缓冲区
+        let buffer = buf_ptr.slice_mut_with_len(len);
+
         match file.getdents(buffer) {
-            Ok(result) => {
-                log::info!("sys_getdents64 completed successfully with {} bytes", result);
-                Ok(result)
+            Ok(nbytes) => {
+                log::info!("sys_getdents64 completed successfully with {} bytes", nbytes);
+                if nbytes > len {
+                    log::error!(
+                        "sys_getdents64: returned {} bytes but buffer size is {}",
+                        nbytes, len
+                    );
+                    return Err(Errno::EINVAL);
+                }
+                // 注意：nbytes==0 表示目录已读完，此时不应修改用户缓冲区
+                Ok(nbytes)
             }
             Err(e) => {
-                log::warn!("sys_getdents64 failed: {:?}, returning 0 to avoid system crash", e);
-                Ok(0) // 出错时返回0而不是错误，避免系统崩溃
+                log::warn!("sys_getdents64 failed: {:?}", e);
+                Err(e)
             }
         }
     }
@@ -659,11 +701,35 @@ impl UserTaskContainer {
         let file = self.task.get_fd(fd).ok_or(Errno::EBADF)?;
         debug!("[task {}] fcntl: {:?}", self.tid, cmd);
         match cmd {
-            FcntlCmd::DUPFD | FcntlCmd::DUPFDCLOEXEC => self.sys_dup(fd).await,
-            FcntlCmd::GETFD => Ok(1),
+            FcntlCmd::DUPFD => self.sys_dup(fd).await,
+            FcntlCmd::DUPFDCLOEXEC => {
+                let new_fd = self.sys_dup(fd).await?;
+                if let Some(new_file) = self.task.get_fd(new_fd) {
+                    *new_file.flags.lock() |= OpenFlags::O_CLOEXEC;
+                }
+                Ok(new_fd)
+            }
+            // GETFD/SETFD 操作 FD_CLOEXEC 位
+            FcntlCmd::GETFD => {
+                let clo = if file.flags.lock().contains(OpenFlags::O_CLOEXEC) { 1 } else { 0 };
+                Ok(clo)
+            }
+            FcntlCmd::SETFD => {
+                let mut fl = file.flags.lock();
+                if (arg & 1) != 0 { *fl |= OpenFlags::O_CLOEXEC; } else { *fl &= !OpenFlags::O_CLOEXEC; }
+                drop(fl);
+                self.task.set_fd(fd, file);
+                Ok(0)
+            }
             FcntlCmd::GETFL => Ok(file.flags.lock().bits()),
             FcntlCmd::SETFL => {
-                *file.flags.lock() = OpenFlags::from_bits_truncate(arg);
+                // 只更新访问/非阻塞等运行时 flags，不动 O_CLOEXEC（它是 per-fd 标志）
+                let mut fl = file.flags.lock().clone();
+                let new_fl = OpenFlags::from_bits_truncate(arg);
+                // 保留 O_CLOEXEC 位
+                let preserve = fl.intersection(OpenFlags::O_CLOEXEC);
+                fl = new_fl | preserve;
+                *file.flags.lock() = fl;
                 self.task.set_fd(fd, file);
                 Ok(0)
             }
@@ -765,7 +831,7 @@ impl UserTaskContainer {
         let rlen = cmp::min(bytes.len(), buffer_size);
 
         buffer[..rlen].copy_from_slice(&bytes[..rlen]);
-        debug!("sys_readlinkat: rlen: {}", rlen);
+        log::info!("READLINK_DEBUG: filename={} rlen={}", filename, rlen);
         Ok(rlen)
     }
 
@@ -1362,18 +1428,48 @@ impl UserTaskContainer {
         mask: u32,
         statxbuf: UserRef<Statx>,
     ) -> SysResult {
-        let pathname = pathname.get_cstr().map_err(|_| Errno::EINVAL)?;
-        debug!(
-            "sys_statx @ dir_fd: {}, pathname: {}, flags: {}, mask: {}",
-            dir_fd, pathname, flags, mask
+        let path_str = pathname.get_cstr().map_err(|_| Errno::EINVAL)?;
+        log::info!(
+            "STATX_DEBUG: dir_fd={} pathname={} flags={} mask={:#x} buf_ptr={}",
+            dir_fd, path_str, flags, mask, statxbuf
         );
 
-        let file = self.task.fd_open(dir_fd, pathname, OpenFlags::O_RDONLY)?;
+        // 基本校验
+        if !statxbuf.is_valid() {
+            log::warn!("STATX_DEBUG: invalid user buffer for statx");
+            return Err(Errno::EFAULT);
+        }
+
+        // 为兼容 BusyBox/老旧 libc 的回退路径，暂时禁用 statx，让用户态回退到 fstatat：
+        // 这样可以快速避开潜在的 ABI/布局不一致导致的段错误。
+        log::warn!("STATX_DEBUG: returning ENOSYS to trigger libc fallback to fstatat");
+        return Err(Errno::ENOSYS);
+
+        // 解析 flags（仅处理关键位）：
+        let at_nofollow = (flags & 0x100) != 0;   // AT_SYMLINK_NOFOLLOW
+        let at_no_automount = (flags & 0x800) != 0; // AT_NO_AUTOMOUNT（忽略即可）
+        let at_empty_path = (flags & 0x1000) != 0; // AT_EMPTY_PATH
+
         let mut stat = Stat::default();
-        file.stat(&mut stat)?;
+        if at_empty_path && path_str.is_empty() {
+            // AT_EMPTY_PATH：对 dir_fd 本身执行 statx；Linux 要求 dir_fd 是有效 fd（不能是 AT_FDCWD）
+            if dir_fd < 0 {
+                return Err(Errno::EINVAL);
+            }
+            let f = self.task.get_fd(dir_fd as usize).ok_or(Errno::EBADF)?;
+            f.stat(&mut stat)?;
+        } else {
+            // 根据是否 NOFOLLOW 选择打开标志
+            let mut open_flags = OpenFlags::O_RDONLY;
+            if at_nofollow { open_flags |= OpenFlags::O_NOFOLLOW; }
+            // AT_NO_AUTOMOUNT 忽略
+            let f = self.task.fd_open(dir_fd, path_str, open_flags)?;
+            f.stat(&mut stat)?;
+        }
 
         let mut statx = Statx::default();
-        statx.stx_mask = STATX_ALL;
+        // 返回用户请求与支持集的交集更贴近 Linux 语义
+        statx.stx_mask = mask & STATX_ALL;
         statx.stx_size = stat.size;
         statx.stx_mode = stat.mode.bits() as u16;
         statx.stx_ino = stat.ino;
@@ -1383,8 +1479,9 @@ impl UserTaskContainer {
         statx.stx_rdev_minor = (stat.rdev & 0xff) as u32 | ((stat.rdev >> 12) & !0xff) as u32;
         statx.stx_uid = stat.uid;
         statx.stx_gid = stat.gid;
-        statx.stx_blksize = stat.blksize;
-        statx.stx_blocks = stat.blocks;
+        // 规范化 blksize/blocks
+        statx.stx_blksize = if stat.blksize == 0 { 4096 } else { stat.blksize };
+        statx.stx_blocks = if stat.blocks == 0 { (stat.size + 511) / 512 } else { stat.blocks };
         statx.stx_nlink = stat.nlink as u32;
 
         // 将时间戳转换为 StatxTimestamp
@@ -1411,6 +1508,11 @@ impl UserTaskContainer {
         };
 
         *statxbuf.get_mut() = statx;
+
+        log::info!(
+            "STATX_DEBUG: mode={:#o} size={} blksize={} blocks={} ino={}",
+            stat.mode.bits(), stat.size, statx.stx_blksize, statx.stx_blocks, stat.ino
+        );
         Ok(0)
     }
 

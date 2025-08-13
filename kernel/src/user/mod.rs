@@ -25,6 +25,16 @@ pub struct UserTaskContainer {
     pub tid: TaskId,
 }
 
+// 最近一次系统调用记录（全局，覆盖式，进程退出时打印）
+#[derive(Default, Clone, Copy)]
+struct LastSyscallRecord {
+    id: usize,
+    ret: usize,
+}
+
+pub(crate) static LAST_SYSCALL: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+pub(crate) static LAST_RETVAL: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+
 /// Copy on write.  
 /// call this function when trigger store/instruction page fault.  
 /// copy page or remap page.  
@@ -461,6 +471,11 @@ impl UserTaskContainer {
                 as usize;
 
             cx_ref[TrapFrameArgs::RET] = result;
+            // 记录最近一次系统调用号与返回值（用于崩溃前分析）
+            unsafe {
+                LAST_SYSCALL.store(syscall_id, core::sync::atomic::Ordering::Relaxed);
+                LAST_RETVAL.store(result, core::sync::atomic::Ordering::Relaxed);
+            }
             self.task
                 .inner_map(|inner| inner.tms.stime += (Time::now().raw() - sstart) as u64);
         }

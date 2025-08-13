@@ -387,7 +387,7 @@ impl INodeInterface for Ext4FileWrapper {
         while written < buffer.len() {
             let remain = buffer.len() - written;
             let chunk = core::cmp::min(PAGE, remain);
-            log::error!("ext4_shim::writeat page off={} len={}", offset + written, chunk);
+            //log::error!("ext4_shim::writeat page off={} len={}", offset + written, chunk);
             let mut done = 0;
             while done < chunk {
                 let w = file

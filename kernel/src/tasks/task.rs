@@ -489,6 +489,11 @@ impl UserTask {
 
     #[inline]
     pub fn thread_exit(&self, exit_code: usize) {
+        // 避免重复 thread_exit
+        if self.tcb.read().thread_exit_code.is_some() {
+            return;
+        }
+
         warn!("Thread exit: task_id={}, process_id={}, exit_code={}, arch={}", 
             self.task_id, self.process_id, exit_code,
             if cfg!(target_arch = "loongarch64") { "loongarch64" } else { "other" });
@@ -558,6 +563,12 @@ impl UserTask {
     pub fn exit_with_signal(&self, signal: usize) {
         info!("Process {} terminated by signal {}", self.task_id, signal);
         info!("LTP_SIGNAL_DEBUG: Process {} being terminated by signal {}", self.task_id, signal);
+        // 在信号终止前也打印最近一次系统调用
+        unsafe {
+            let last_id = crate::user::LAST_SYSCALL.load(core::sync::atomic::Ordering::Relaxed);
+            let last_ret = crate::user::LAST_RETVAL.load(core::sync::atomic::Ordering::Relaxed);
+            warn!("LAST_SYSCALL_DEBUG: (signal) task_id={} syscall_id={} ret={}", self.task_id, last_id, last_ret);
+        }
         
         // 检查信号是否应该产生core dump
         let should_dump_core = match signal {
@@ -961,7 +972,21 @@ impl AsyncTask for UserTask {
 
     #[inline]
     fn exit(&self, exit_code: usize) {
+        {
+            // 先检查是否已退出，避免重复退出导致死循环日志
+            let pcb = self.pcb.lock();
+            if pcb.exit_code.is_some() {
+                return;
+            }
+        }
+
         info!("LTP_EXIT_DEBUG: Process {} exiting with code {}", self.task_id, exit_code);
+        // 在退出前输出最近一次系统调用号与返回值
+        unsafe {
+            let last_id = crate::user::LAST_SYSCALL.load(core::sync::atomic::Ordering::Relaxed);
+            let last_ret = crate::user::LAST_RETVAL.load(core::sync::atomic::Ordering::Relaxed);
+            warn!("LAST_SYSCALL_DEBUG: task_id={} syscall_id={} ret={}", self.task_id, last_id, last_ret);
+        }
         
         warn!("Process exit: task_id={}, process_id={}, exit_code={}, arch={}", 
             self.task_id, self.process_id, exit_code, 

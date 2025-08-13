@@ -45,14 +45,28 @@ impl UserTaskContainer {
 
     pub async fn sys_getcwd(&self, buf_ptr: UserRef<u8>, size: usize) -> SysResult {
         debug!("sys_getcwd @ buffer_ptr{} size: {}", buf_ptr, size);
-        let buffer = buf_ptr.slice_mut_with_len(size);
+        // Linux sys_getcwd 语义：返回拷贝到缓冲区的字节数（包含结尾的 NUL）
+        // 当 size 太小不足以容纳完整路径+NUL 时，返回 ERANGE
+
+        if size == 0 || !buf_ptr.is_valid() {
+            return Err(Errno::EINVAL);
+        }
+
         let curr_path = self.task.pcb.lock().curr_dir.clone();
         let path = curr_path.path();
-        let bytes = path.as_bytes();
-        let len = cmp::min(bytes.len(), size);
-        buffer[..len].copy_from_slice(&bytes[..len]);
-        buffer[len..].fill(0);
-        Ok(buf_ptr.into())
+        let path_bytes = path.as_bytes();
+        let need = path_bytes.len() + 1; // 包含结尾 NUL
+
+        if size < need {
+            return Err(Errno::ERANGE);
+        }
+
+        let buffer = buf_ptr.slice_mut_with_len(size);
+        buffer[..path_bytes.len()].copy_from_slice(path_bytes);
+        buffer[path_bytes.len()] = 0; // 结尾 NUL
+        // 其余空间不必清零
+        log::info!("GETCWD_DEBUG: ret_len={} path={}", need, path);
+        Ok(need)
     }
 
     pub async fn sys_exit(&self, exit_code: isize) -> SysResult {
@@ -599,7 +613,7 @@ impl UserTaskContainer {
         #[cfg(not(target_arch = "riscv64"))]
         let arg2 = cx_ref[polyhal_trap::trapframe::TrapFrameArgs::ARG2];
         
-        #[cfg(target_arch = "riscv64")]
+        #[cfg(any(target_arch = "riscv64", target_arch = "loongarch64"))]
         let uctx_ptr_calc = {
             use core::mem::size_of;
             use crate::syscall::types::signal::SigInfo;
@@ -622,9 +636,9 @@ impl UserTaskContainer {
         use crate::syscall::types::signal::{SignalUserContext, SigInfo};
         use core::mem::size_of;
         
-        #[cfg(target_arch = "riscv64")]
+        #[cfg(any(target_arch = "riscv64", target_arch = "loongarch64"))]
         let uctx_sp = uctx_ptr_calc;
-        #[cfg(not(target_arch = "riscv64"))]
+        #[cfg(not(any(target_arch = "riscv64", target_arch = "loongarch64")))]
         let uctx_sp = arg2;
         
         debug!("sys_sigreturn: SignalUserContext at {:#x}", uctx_sp);

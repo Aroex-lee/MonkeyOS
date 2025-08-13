@@ -95,61 +95,104 @@ impl<'a> File {
     }
 
     pub fn getdents(&self, buffer: &mut [u8]) -> Result<usize, Errno> {
-        let buf_ptr = buffer.as_mut_ptr() as usize;
-        let len = buffer.len();
-        let mut ptr: usize = buf_ptr;
-        let mut finished = 0;
-        
-        // 添加保护机制防止卡死
-        let max_entries = 50; // 限制最多处理50个目录项
-        let mut processed_count = 0;
-        
-        let dir_entries = match self.read_dir() {
-            Ok(entries) => entries,
-            Err(e) => {
-                log::warn!("getdents read_dir failed: {:?}, returning empty result", e);
-                return Ok(0); // 返回0而不是错误
-            }
-        };
-        
-        for (i, x) in dir_entries
-            .iter()
-            .enumerate()
-            .skip(*self.offset.lock())
-        {
-            processed_count += 1;
-            if processed_count > max_entries {
-                log::warn!("getdents hit max_entries limit ({}), truncating to prevent deadlock", max_entries);
-                break;
-            }
-            
-            let filename = &x.filename;
-            let file_bytes = filename.as_bytes();
-            let current_len = size_of::<Dirent64>() + file_bytes.len() + 1;
-            if len - (ptr - buf_ptr) < current_len {
-                break;
-            }
-
-            // let dirent = c2rust_ref(ptr as *mut Dirent);
-            let dirent: &mut Dirent64 = unsafe { (ptr as *mut Dirent64).as_mut() }.unwrap();
-
-            dirent.ino = 0;
-            dirent.off = current_len as i64;
-            dirent.reclen = current_len as u16;
-
-            dirent.ftype = 0; // 0 ftype is file
-
-            let buffer = unsafe {
-                core::slice::from_raw_parts_mut(dirent.name.as_mut_ptr(), file_bytes.len() + 1)
-            };
-            buffer[..file_bytes.len()].copy_from_slice(file_bytes);
-            buffer[file_bytes.len()] = b'\0';
-            ptr = ptr + current_len;
-            finished = i + 1;
+        // 最小头部检查；放不下任何记录时直接返回 0，避免用户态对 EINVAL 处理不一致
+        if buffer.len() < 24 {
+            return Ok(0);
         }
-        *self.offset.lock() = finished;
-        log::info!("getdents completed with {} bytes processed", ptr - buf_ptr);
-        Ok(ptr - buf_ptr)
+
+        let buf_ptr = buffer.as_mut_ptr() as usize;
+        let buf_len = buffer.len();
+        let mut write_ptr: usize = buf_ptr;
+        let mut produced_bytes: usize = 0;
+
+        let dir_entries = self.read_dir()?;
+
+        // 目录已空或已读完（考虑虚拟项 '.' '..'）
+        let mut start_index = *self.offset.lock();
+        let total_virtual = 2 + dir_entries.len();
+        if start_index >= total_virtual {
+            return Ok(0);
+        }
+
+        // 最多填充直到缓冲耗尽；顺序为 '.'、'..' 再真实项
+        let mut i_global = start_index;
+        while i_global < total_virtual {
+            let (name_str, ftype) = if i_global == 0 {
+                (".", FileType::Directory)
+            } else if i_global == 1 {
+                ("..", FileType::Directory)
+            } else {
+                let real_index = i_global - 2;
+                let x = &dir_entries[real_index];
+                (x.filename.as_str(), x.file_type)
+            };
+
+            let file_bytes = name_str.as_bytes();
+            let header_len = core::mem::size_of::<u64>()
+                + core::mem::size_of::<i64>()
+                + core::mem::size_of::<u16>()
+                + core::mem::size_of::<u8>();
+            let needed = header_len + file_bytes.len() + 1; // name + NUL
+            let reclen = (needed + 7) & !7; // 8-byte aligned
+
+            // 缓冲不够放下一个完整条目，则若尚未写入任何内容，返回 EINVAL；否则停止并返回已写字节
+            let remaining = buf_len - (write_ptr - buf_ptr);
+            if remaining < reclen {
+                // 如果一条也放不下，返回 0，避免某些用户态崩溃
+                if produced_bytes == 0 { return Ok(0); }
+                break;
+            }
+
+            unsafe {
+                // d_ino：尽可能查询真实 inode
+                let mut ino: u64 = 1;
+                if let Ok(node) = self.lookup(name_str) {
+                    let mut st = Stat::default();
+                    if node.stat(&mut st).is_ok() { ino = st.ino as u64; }
+                }
+                core::ptr::write_unaligned((write_ptr as *mut u64).add(0), ino);
+                // d_off: 使用“下一个全局索引”作为逻辑偏移
+                core::ptr::write_unaligned((write_ptr as *mut i64).add(1), (i_global as i64) + 1);
+                // d_reclen
+                core::ptr::write_unaligned((write_ptr as *mut u16).add(8), reclen as u16);
+                // d_type
+                let dtype: u8 = match ftype {
+                    FileType::Directory => 4,
+                    FileType::File => 8,
+                    FileType::Link => 10,
+                    FileType::Socket => 12,
+                    FileType::Device => 6,
+                };
+                core::ptr::write_unaligned((write_ptr as *mut u8).add(18), dtype);
+
+                // d_name + NUL，从 header_len 开始
+                let name_ptr = (write_ptr as *mut u8).add(header_len);
+                let name_buf = core::slice::from_raw_parts_mut(name_ptr, file_bytes.len() + 1);
+                name_buf[..file_bytes.len()].copy_from_slice(file_bytes);
+                name_buf[file_bytes.len()] = 0;
+
+                // 将对齐填充部分也清零，提升兼容性
+                let pad_start = header_len + file_bytes.len() + 1;
+                let pad_len = reclen - pad_start;
+                if pad_len > 0 {
+                    let pad_ptr = (write_ptr as *mut u8).add(pad_start);
+                    let pad_buf = core::slice::from_raw_parts_mut(pad_ptr, pad_len);
+                    for b in pad_buf.iter_mut() { *b = 0; }
+                }
+            }
+
+            write_ptr += reclen;
+            produced_bytes += reclen;
+            i_global += 1; // 下次从下一个索引继续
+        }
+
+        // 仅当有消费条目时推进偏移
+        if produced_bytes > 0 {
+            *self.offset.lock() = i_global;
+        }
+
+        log::info!("getdents completed with {} bytes processed", produced_bytes);
+        Ok(produced_bytes)
     }
 }
 
