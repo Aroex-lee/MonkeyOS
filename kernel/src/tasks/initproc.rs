@@ -332,125 +332,125 @@ pub async fn initproc() {
 
         //使用专门的iperf测试函数，包含增强的隔离机制
         //command_iperf("/musl/busybox sh iperf_testcode.sh", home_dir.clone()).await;
-        // command(
-        //     "/musl/busybox echo #### OS COMP TEST GROUP START lmbench-musl ####",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command(
+            "/musl/busybox echo #### OS COMP TEST GROUP START lmbench-musl ####",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command("/musl/busybox echo latency measurements", home_dir.clone()).await;
-        // command("/musl/lmbench_all lat_syscall -P 1 null", home_dir.clone()).await;
-        // command("/musl/lmbench_all lat_syscall -P 1 read", home_dir.clone()).await;
-        // command("/musl/lmbench_all lat_syscall -P 1 write", home_dir.clone()).await;
+        command("/musl/busybox echo latency measurements", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_syscall -P 1 null", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_syscall -P 1 read", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_syscall -P 1 write", home_dir.clone()).await;
 
-        // command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
-        // command("/musl/busybox touch /var/tmp/lmbench", home_dir.clone()).await;
+        command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
+        command("/musl/busybox touch /var/tmp/lmbench", home_dir.clone()).await;
 
-        // command(
-        //     "/musl/lmbench_all lat_syscall -P 1 stat /var/tmp/lmbench",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all lat_syscall -P 1 fstat /var/tmp/lmbench",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all lat_syscall -P 1 open /var/tmp/lmbench",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command(
+            "/musl/lmbench_all lat_syscall -P 1 stat /var/tmp/lmbench",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all lat_syscall -P 1 fstat /var/tmp/lmbench",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all lat_syscall -P 1 open /var/tmp/lmbench",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command(
-        //     "/musl/lmbench_all lat_select -n 100 -P 1 file",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command(
+            "/musl/lmbench_all lat_select -n 100 -P 1 file",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command("/musl/lmbench_all lat_sig -P 1 install", home_dir.clone()).await;
-        // command("/musl/lmbench_all lat_sig -P 1 catch", home_dir.clone()).await;
-        // command(
-        //     "/musl/lmbench_all lat_sig -P 1 prot lat_sig",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command("/musl/lmbench_all lat_sig -P 1 install", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_sig -P 1 catch", home_dir.clone()).await;
+        command(
+            "/musl/lmbench_all lat_sig -P 1 prot lat_sig",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command("/musl/lmbench_all lat_pipe -P 1", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_pipe -P 1", home_dir.clone()).await;
 
-        // command("/musl/lmbench_all lat_proc -P 1 fork", home_dir.clone()).await;
-        // //command("/musl/lmbench_all lat_proc -P 1 exec", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_proc -P 1 fork", home_dir.clone()).await;
+        //command("/musl/lmbench_all lat_proc -P 1 exec", home_dir.clone()).await;
 
-        // command("/musl/busybox cp hello /tmp", home_dir.clone()).await;
-        // //command("/musl/lmbench_all lat_proc -P 1 shell", home_dir.clone()).await;
+        command("/musl/busybox cp hello /tmp", home_dir.clone()).await;
+        //command("/musl/lmbench_all lat_proc -P 1 shell", home_dir.clone()).await;
 
-        // // 先创建目录
-        // command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
+        // 先创建目录
+        command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
 
-        // // 现在使用改进的command函数，可以正确处理引号
-        // command("/musl/lmbench_all lmdd label=\"File /var/tmp/XXX write bandwidth:\" of=/var/tmp/XXX move=1m fsync=1 print=3", home_dir.clone()).await;
-        // command(
-        //     "/musl/lmbench_all lat_pagefault -P 1 /var/tmp/XXX",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all lat_mmap -P 1 512k /var/tmp/XXX",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        // 现在使用改进的command函数，可以正确处理引号
+        command("/musl/lmbench_all lmdd label=\"File /var/tmp/XXX write bandwidth:\" of=/var/tmp/XXX move=1m fsync=1 print=3", home_dir.clone()).await;
+        command(
+            "/musl/lmbench_all lat_pagefault -P 1 /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all lat_mmap -P 1 512k /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command("/musl/busybox echo file system latency", home_dir.clone()).await;
-        // command("/musl/lmbench_all lat_fs /var/tmp", home_dir.clone()).await;
+        command("/musl/busybox echo file system latency", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_fs /var/tmp", home_dir.clone()).await;
 
-        // command(
-        //     "/musl/busybox echo Bandwidth measurements",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command("/musl/lmbench_all bw_pipe -P 1", home_dir.clone()).await;
-        // command(
-        //     "/musl/lmbench_all bw_file_rd -P 1 512k io_only /var/tmp/XXX",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all bw_file_rd -P 1 512k open2close /var/tmp/XXX",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all bw_mmap_rd -P 1 512k mmap_only /var/tmp/XXX",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all bw_mmap_rd -P 1 512k open2close /var/tmp/XXX",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command(
+            "/musl/busybox echo Bandwidth measurements",
+            home_dir.clone(),
+        )
+        .await;
+        command("/musl/lmbench_all bw_pipe -P 1", home_dir.clone()).await;
+        command(
+            "/musl/lmbench_all bw_file_rd -P 1 512k io_only /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all bw_file_rd -P 1 512k open2close /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all bw_mmap_rd -P 1 512k mmap_only /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all bw_mmap_rd -P 1 512k open2close /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command(
-        //     "/musl/busybox echo context switch overhead",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all lat_ctx -P 1 -s 32 2 4 8 16 24 32 64 96",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command(
+            "/musl/busybox echo context switch overhead",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all lat_ctx -P 1 -s 32 2 4 8 16 24 32 64 96",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command(
-        //     "/musl/busybox echo #### OS COMP TEST GROUP END lmbench-musl ####",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/busybox sh /musl/iozone_testcode.sh",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command(
+            "/musl/busybox echo #### OS COMP TEST GROUP END lmbench-musl ####",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/busybox sh /musl/iozone_testcode.sh",
+            home_dir.clone(),
+        )
+        .await;
         //command("/musl/busybox sh ", home_dir.clone()).await;
         command(
             "/musl/busybox sh /musl/libcbench_testcode.sh",
