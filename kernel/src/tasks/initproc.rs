@@ -827,6 +827,7 @@ pub async fn initproc() {
         .await;
         //let home_dir = PathBuf::from("/musl");
         let home_dir = PathBuf::from("/musl");
+        command("/musl/busybox sh busybox_testcode.sh", home_dir.clone()).await;
 
         // 为LTP测试准备环境 (LoongArch64)
         command(
@@ -864,7 +865,7 @@ pub async fn initproc() {
         )
         .await;
         command("/musl/busybox sh libcbench_testcode.sh", home_dir.clone()).await;
-        command("/musl/busybox sh busybox_testcode.sh", home_dir.clone()).await;
+        
         command("/musl/busybox sh lua_testcode.sh", home_dir.clone()).await;
 
         command(
