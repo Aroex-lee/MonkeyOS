@@ -110,7 +110,7 @@ fn kernel_callback(context: &mut TrapFrame) -> TrapType {
         }
         Trap::Exception(Exception::LoadFault) => {
             if stval > VIRT_ADDR_START {
-                panic!("kernel error: {:#x}", stval);
+                panic!("kernel error: {:#x}, {:#x}", stval,VIRT_ADDR_START);
             }
             TrapType::Unknown
         }

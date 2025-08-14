@@ -12,17 +12,17 @@ macro_rules! display {
 fn debug_output(message: &str) {
     
     // 同时写入到文件
-    if let Ok(mut file) = fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open("build_debug.log") {
-        use std::io::Write;
-        let timestamp = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs();
-        let _ = writeln!(file, "[{}] {}", timestamp, message);
-    }
+    // if let Ok(mut file) = fs::OpenOptions::new()
+    //     .create(true)
+    //     .append(true)
+    //     .open("build_debug.log") {
+    //     use std::io::Write;
+    //     let timestamp = SystemTime::now()
+    //         .duration_since(UNIX_EPOCH)
+    //         .unwrap_or_default()
+    //         .as_secs();
+    //     let _ = writeln!(file, "[{}] {}", timestamp, message);
+    // }
 }
 
 // write module config to file.

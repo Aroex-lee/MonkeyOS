@@ -218,7 +218,7 @@ fn main(hart_id: usize) {
     println!("5号");
     // Note: /var/tmp is already mounted as RamFs in fs::init(), no need to create it manually
     // 输出根目录下的文件
-    /*  println!("根目录下的文件列表：");
+      println!("根目录下的文件列表：");
     let root_dir = File::open("/".into(), OpenFlags::O_DIRECTORY).expect("无法打开根目录");
     match root_dir.read_dir() {
         Ok(entries) => {
@@ -238,6 +238,7 @@ fn main(hart_id: usize) {
         }
         Err(e) => println!("读取目录失败: {:?}", e),
     }
+    /*
     // println!("猴子1号，你好！");
     // enable interrupts
     IRQ::int_enable();

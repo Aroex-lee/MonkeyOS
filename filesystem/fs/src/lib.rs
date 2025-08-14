@@ -47,26 +47,26 @@ pub fn build_devfs() -> Arc<DevFS> {
 }
 
 pub fn init() {
-    error!("fs module initialized");
-    error!("len:{}",get_blk_devices().len());
+    info!("fs module initialized");
+    // error!("len:{}",get_blk_devices().len());
     // TODO: Identify the filesystem at the device.
     if get_blk_devices().len() > 0 {
         #[cfg(root_fs = "fat32")]{
-            error!("fat32");
+            // error!("fat32");
             mount_fs(fatfs_shim::Fat32FileSystem::new(0), "/");
         }
         #[cfg(root_fs = "ext4")]
         {
-            error!("ext4");
+            // error!("ext4");
             mount_fs(ext4_shim::Ext4FileSystem::new(0), "/");
         }
         #[cfg(root_fs = "ext4_rs")]
         {
-            error!("ext4_rs");
+            // error!("ext4_rs");
             mount_fs(ext4_rs_shim::Ext4FileSystem::new(0), "/");
         }
     } else {
-        error!("ramfs");
+        // error!("ramfs");
         mount_fs(RamFs::new(), "/");
     }
     mount_fs(build_devfs(), "/dev");
