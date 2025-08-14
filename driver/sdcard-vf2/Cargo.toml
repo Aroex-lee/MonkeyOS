@@ -1,0 +1,11 @@
+[package]
+name = "sdcard-vf2"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+log = "0.4"
+devices = { workspace = true }
+visionfive2-sd = { path = "../visionfive2-sd" }
+sync = { workspace = true }
+polyhal = { workspace = true }

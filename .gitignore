@@ -24,3 +24,8 @@ Dockerfile
 sdcard-la-debug.img
 sdcard-rv-debug.img
 test.c.tmp
+kernel-vf2
+sdcard-la-3.img
+sdcard-la-new.img
+sdcard-rv-3.img
+sdcard-rv-new.img

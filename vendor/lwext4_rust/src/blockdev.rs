@@ -5,6 +5,7 @@ use core::ffi::{c_char, c_void};
 use core::ptr::null_mut;
 use core::slice::{from_raw_parts, from_raw_parts_mut};
 use core::str;
+use core::ffi::CStr;
 
 /// Device block size.
 const EXT4_DEV_BSIZE: u32 = 512;
@@ -217,14 +218,38 @@ impl<K: KernelDevOp> Ext4BlockWrapper<K> {
 
     pub unsafe fn lwext4_mount(&mut self) -> Result<usize, i32> {
         let c_name = &self.name as *const _ as *const c_char;
+        unsafe {
+    if !c_name.is_null() {
+        let c_str = CStr::from_ptr(c_name);
+        if let Ok(str_slice) = c_str.to_str() {
+            error!("{}", str_slice);
+        } else {
+            error!("Invalid UTF-8 in c_name");
+        }
+    } else {
+        error!("c_name is null");
+    }
+}
         let c_mountpoint = &self.mount_point as *const _ as *const c_char;
-
+        unsafe {
+        if !c_mountpoint.is_null() {
+            let c_str = CStr::from_ptr(c_mountpoint);
+            if let Ok(str_slice) = c_str.to_str() {
+                error!("{}", str_slice);
+            } else {
+                error!("Invalid UTF-8 in c_name");
+            }
+        } else {
+            error!("c_name is null");
+        }
+    }
         let r = ext4_device_register(self.value.as_mut(), c_name);
         if r != EOK as i32 {
             error!("ext4_device_register: rc = {:?}\n", r);
             return Err(r);
         }
         let r = ext4_mount(c_name, c_mountpoint, false);
+        error!("ext4_mount: c_name = {:?}, c_mountpoint = {:?}", c_name, c_mountpoint);
         if r != EOK as i32 {
             error!("ext4_mount: rc = {:?}\n", r);
             return Err(r);

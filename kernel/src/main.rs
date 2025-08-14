@@ -142,6 +142,7 @@ fn kernel_interrupt(cx_ref: &mut TrapFrame, trap_type: TrapType) {
 
 /// The kernel entry
 fn main(hart_id: usize) {
+    error!("into main");
     IRQ::int_disable();
     //println!("猴子1号，你好！");
     // Ensure this is the first core
@@ -171,7 +172,7 @@ fn main(hart_id: usize) {
 
     // Boot all application core.
     // polyhal::multicore::MultiCore::boot_all();
-    //println!("猴子1号，你好！");
+    println!("猴子2号，你好！");
     devices::prepare_drivers();
 
     if let Ok(fdt) = get_fdt() {
@@ -179,16 +180,42 @@ fn main(hart_id: usize) {
             devices::try_to_add_device(&node);
         }
     }
-    //println!("猴子1号，你好！");
+    println!("猴子3号，你好！");
+    {
+        use devices::device::Driver as _;
+        let devs = devices::ALL_DEVICES.lock();
+        println!("当前已注册设备：");
+        println!("  RTC: {} 个", devs.rtc.len());
+        for (i, d) in devs.rtc.iter().enumerate() {
+            println!("    [{}] {}", i, d.get_id());
+        }
+        println!("  Block: {} 个", devs.blk.len());
+        for (i, d) in devs.blk.iter().enumerate() {
+            println!("    [{}] {}", i, d.get_id());
+        }
+        println!("  Net: {} 个", devs.net.len());
+        for (i, d) in devs.net.iter().enumerate() {
+            println!("    [{}] {}", i, d.get_id());
+        }
+        println!("  UART: {} 个", devs.uart.len());
+        for (i, d) in devs.uart.iter().enumerate() {
+            println!("    [{}] {}", i, d.get_id());
+        }
+        println!("  Input: {} 个", devs.input.len());
+        for (i, d) in devs.input.iter().enumerate() {
+            println!("    [{}] {}", i, d.get_id());
+        }
+    }
     // get devices and init
     devices::regist_devices_irq();
 
     // TODO: test ebreak
     // Instruction::ebreak();
-    //println!("猴子1号，你好！");
+    println!("猴子4号，你好！");
 
     // initialize filesystem
     fs::init();
+    println!("5号");
     // Note: /var/tmp is already mounted as RamFs in fs::init(), no need to create it manually
     // 输出根目录下的文件
     /*  println!("根目录下的文件列表：");
@@ -355,7 +382,7 @@ fn main(hart_id: usize) {
     // loop { arch::wfi() }
     tasks::init();
     log::info!("run tasks");
-    //println!("猴子1000号，你好！");
+    println!("猴子1000号，你好！");
     //let current_task = current_user_task();
     // Open the /musl directory
     //let musl_dir = File::open("/musl".into(), OpenFlags::O_DIRECTORY).expect("无法打开/musl目录");

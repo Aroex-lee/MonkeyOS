@@ -1,0 +1,35 @@
+SHELL := /bin/bash
+export ROOT_MANIFEST_DIR := $(shell pwd)
+RELEASE := release
+DEBUG := debug
+LOG ?= error
+
+# VisionFive2 RISC-V 配置
+VF2_TARGET := riscv64gc-unknown-none-elf
+VF2_ARCH := riscv64
+VF2_KERNEL_ELF := target/$(VF2_TARGET)/$(RELEASE)/kernel
+VF2_KERNEL_OUT := kernel-vf2
+VF2_FEATURES :=   # 根据需要调整
+
+.PHONY: all build-vf2 clean
+
+all: build-vf2
+
+build-vf2:
+	@echo "Building VisionFive2 RISC-V kernel..."
+	@if [ -d dotcargo ]; then mv dotcargo .cargo; fi
+	@BOARD=visionfive2 LOG=$(LOG) RUSTFLAGS="-Clink-arg=-no-pie --cfg=driver=\"sdcard-vf2\" --cfg=board=\"visionfive2\" --cfg=root_fs=\"ext4\"" \
+	cargo build --target $(VF2_TARGET) --features "$(VF2_FEATURES)" --release  || exit 1
+	@riscv64-unknown-elf-objcopy -O binary $(VF2_KERNEL_ELF) $(VF2_KERNEL_OUT)
+	@if [ -d .cargo ]; then mv .cargo dotcargo; fi
+
+build-uimage:
+	@echo "=== Building U-Boot image for VisionFive2 ==="
+	@rm ./vf2/kernel-vf2
+	@cp -v kernel-vf2 ./vf2/
+	@cd ./vf2 && mkimage -f VisionFive2.its Monkey.itb
+	@echo "=== Done: ./vf2/Monkey.itb generated ==="
+
+
+clean:
+	@rm -rf target/ kernel-vf2 
