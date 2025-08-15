@@ -88,14 +88,25 @@ impl UserTask {
 
 impl UserTask {
     pub fn new(parent: Weak<UserTask>, work_dir: PathBuf) -> Arc<Self> {
+        info!("UserTask::new called with work_dir: {}", work_dir.path());
         let task_id = task_id_alloc();
+        info!("allocated task_id: {}", task_id);
         // initialize memset
+        info!("creating new MemSet");
         let memset = MemSet::new(vec![]);
+        info!("MemSet created successfully");
 
-        let curr_dir = File::open(work_dir, OpenFlags::O_DIRECTORY)
+        info!("opening work_dir as current directory: {}", work_dir.path());
+        let curr_dir = File::open(work_dir.clone(), OpenFlags::O_DIRECTORY)
             .map(Arc::new)
+            .map_err(|e| {
+                error!("failed to open work_dir {}: {:?}", work_dir.path(), e);
+                e
+            })
             .expect("dont' have the home dir");
+        info!("current directory opened successfully");
 
+        info!("creating ProcessControlBlock for task {}", task_id);
         let inner = ProcessControlBlock {
             memset,
             fd_table: FileTable::new(),
@@ -115,7 +126,9 @@ impl UserTask {
             threads: Vec::new(),
             umask: 0o022, // 默认umask值
         };
+        info!("ProcessControlBlock created for task {}", task_id);
 
+        info!("creating ThreadControlBlock for task {}", task_id);
         let tcb = RwLock::new(ThreadControlBlock {
             cx: TrapFrame::new(),
             sigmask: SigProcMask::new(),
@@ -128,16 +141,38 @@ impl UserTask {
             robust_list_head: 0,            // 初始化为 0
             robust_list_len: 0,             // 初始化为 0
         });
+        info!("ThreadControlBlock created for task {}", task_id);
 
+        info!("allocating page table for task {}", task_id);
+        let page_table = Arc::new(PageTableWrapper::alloc());
+        
+        // 验证页表根地址是否有效
+        let root_addr = page_table.root();
+        if root_addr.raw() == 0 {
+            panic!("Invalid page table root address: null pointer");
+        }
+        
+        // 更宽松的地址范围检查，适应不同的内存布局
+        if root_addr.raw() > 0xFFFFFFFFFFFF {
+            warn!("Suspicious page table root address: {:#x}", root_addr.raw());
+        }
+        
+        info!("page table allocated for task {} with root addr {:#x}", task_id, root_addr.raw());
+        
+        info!("creating UserTask struct for task {}", task_id);
         let task = Arc::new(Self {
-            page_table: Arc::new(PageTableWrapper::alloc()),
+            page_table,
             task_id,
             process_id: task_id,
             parent: RwLock::new(parent),
             pcb: Arc::new(Mutex::new(inner)),
             tcb,
         });
+        info!("UserTask struct created for task {}", task_id);
+        
+        info!("adding task {} to threads list", task_id);
         task.pcb.lock().threads.push(Arc::downgrade(&task));
+        info!("UserTask::new completed successfully for task {}", task_id);
         task
     }
 
@@ -948,7 +983,10 @@ impl UserTask {
 
 impl AsyncTask for UserTask {
     fn before_run(&self) {
+        info!("UserTask::before_run called for task {}", self.task_id);
+        info!("changing to page table for task {}", self.task_id);
         self.page_table.change();
+        info!("page table changed successfully for task {}", self.task_id);
     }
 
     fn get_task_id(&self) -> TaskId {

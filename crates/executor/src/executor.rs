@@ -9,7 +9,7 @@ use core::{
     task::{Context, Poll},
 };
 use hashbrown::HashMap;
-use log::info;
+use log::{error, info};
 use polyhal::{hart_id, PageTable};
 use sync::{LazyInit, Mutex};
 
@@ -73,6 +73,7 @@ impl Executor {
     }
 
     fn run_ready_task(&self) {
+        
         let task = TASK_QUEUE.lock().pop_front();
         if let Some(task_item) = task {
             let AsyncTaskItem { task, mut future } = task_item;

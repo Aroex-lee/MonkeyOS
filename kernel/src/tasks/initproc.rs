@@ -146,17 +146,23 @@ async fn command(cmd: &str, work_dir: PathBuf) {
 
     let filename = &args_str[0];
     let remaining_args = &args_str[1..];
+    info!("attempting to open and exec: {} with args: {:?}", filename, remaining_args);
     match File::open((*filename).into(), OpenFlags::O_RDONLY) {
         Ok(_) => {
             info!("exec: {}", filename);
             let mut args_extend = vec![*filename];
             args_extend.extend(remaining_args.iter().copied());
+            info!("exec args (extended): {:?}", args_extend);
             // 在这里克隆 work_dir，以便后续使用
             let work_dir_clone = work_dir.clone();
+            info!("using work_dir: {}", work_dir_clone.path());
             // Use custom working directory to create task
             let curr_task = current_task();
+            info!("current task obtained, creating new UserTask");
             let task = UserTask::new(Weak::new(), work_dir);
+            info!("UserTask created, calling before_run()");
             task.before_run();
+            info!("before_run() completed, calling exec_with_process for {}", filename);
             match exec_with_process(
                 task.clone(),
                 work_dir_clone, // 使用传入的工作目录，而不是空的PathBuf
@@ -166,34 +172,50 @@ async fn command(cmd: &str, work_dir: PathBuf) {
             )
             .await
             {
-                Ok(_) => {}
+                Ok(_) => {
+                    info!("exec_with_process returned Ok for {}", filename);
+                }
                 Err(e) => {
+                    info!("exec_with_process failed for {}: {:?}", filename, e);
                     println!("exec failed for {}: {:?}", filename, e);
                     return;
                 }
             }
+            info!("exec_with_process completed, restoring current task");
             curr_task.before_run();
             let task_id = task.get_task_id();
+            info!("spawning task with id: {}", task_id);
+            info!("about to call thread::spawn with user_entry()");
             thread::spawn(task.clone(), user_entry());
+            info!("thread::spawn completed for task {}", task_id);
 
+            info!("looking up task {} with tid2task", task_id);
             let task = tid2task(task_id).unwrap();
+            info!("entering wait loop for task {}", task_id);
             loop {
-                if task.exit_code().is_some() {
+                if let Some(code) = task.exit_code() {
+                    info!("task {} exited with code {}", task_id, code);
+                    info!("releasing task {}", task_id);
                     release_task(task_id);
                     break;
                 }
                 yield_now().await;
             }
+            info!("wait loop completed for task {}", task_id);
 
             // 额外等待确保进程完全清理
+            info!("starting additional cleanup wait for task {}", task_id);
             for _ in 0..100000 {
                 yield_now().await;
             }
 
             // 强制内存屏障确保状态一致性
+            info!("applying memory fence for task {}", task_id);
             core::sync::atomic::fence(core::sync::atomic::Ordering::SeqCst);
+            info!("cleanup completed for task {} after exec of {}", task_id, filename);
         }
         Err(_) => {
+            info!("unknown command encountered: {}", cmd);
             println!("unknown command: {}", cmd);
         }
     }
