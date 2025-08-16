@@ -111,6 +111,13 @@ impl UserTaskContainer {
             if times >= 50 {
                 times = 0;
                 yield_now().await;
+                
+                // 超时检测：如果进程运行时间过长，记录警告
+                if times > 1000 {
+                    warn!("TIMEOUT_DEBUG: Task {} has been running for {} cycles, possible hang detected", 
+                          self.task.get_task_id(), times);
+                    // 这里可以添加更多的超时检测逻辑
+                }
             }
         }
 

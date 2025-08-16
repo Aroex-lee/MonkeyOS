@@ -1,5 +1,5 @@
 use super::UserTask;
-use crate::tasks::initproc::{get_dyn_path, get_libc_path}; // 添加get_glibc_path导入
+use crate::tasks::initproc::{get_dyn_path, get_libc_path, get_glibc_path}; // 添加get_glibc_path导入
 use crate::{
     consts::USER_DYN_ADDR,
     tasks::{
@@ -32,6 +32,7 @@ enum LibcType {
 
 // 添加检测libc类型的函数
 fn detect_libc_type(elf: &xmas_elf::ElfFile) -> LibcType {
+    // 方法1：检查解释器路径
     if let Some(header) = elf
         .program_iter()
         .find(|ph| ph.get_type() == Ok(Type::Interp))
@@ -47,6 +48,14 @@ fn detect_libc_type(elf: &xmas_elf::ElfFile) -> LibcType {
             }
         }
     }
+    
+    // 方法2：检查程序路径（如果可用）
+    // 这里我们无法直接获取程序路径，但可以通过其他方式判断
+    
+    // 方法3：检查符号表或其他特征
+    // 暂时使用默认值，后续可以改进
+    
+    // 默认返回Unknown，让调用者决定
     LibcType::Unknown
 }
 
@@ -271,9 +280,19 @@ pub async fn exec_with_process(
 
                 // 根据检测到的libc类型选择相应的动态链接器
                 let libc_path = match detect_libc_type(&elf) {
-                    LibcType::Musl => get_libc_path(),
-                    LibcType::Glibc => get_dyn_path(),
-                    LibcType::Unknown => get_dyn_path(), // 默认使用musl
+                    LibcType::Musl => get_dyn_path(), // musl程序使用musl动态链接器
+                    LibcType::Glibc => get_glibc_path(), // glibc程序使用glibc动态链接器
+                    LibcType::Unknown => {
+                        // 当libc类型未知时，根据程序路径判断
+                        let program_path = path.path().to_string();
+                        if program_path.contains("/musl/") {
+                            get_dyn_path() // musl程序
+                        } else if program_path.contains("/glibc/") {
+                            get_glibc_path() // glibc程序
+                        } else {
+                            get_dyn_path() // 默认使用musl
+                        }
+                    }
                 };
 
                 let mut new_args = vec![libc_path];

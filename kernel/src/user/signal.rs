@@ -14,17 +14,21 @@ use super::UserTaskContainer;
 
 impl UserTaskContainer {
     pub async fn handle_signal(&self, signal: SignalFlags) {
+        // 添加信号处理超时保护
+        let signal_start_time = polyhal::time::Time::now().raw();
+        let max_signal_time = 10_000_000_000; // 10秒超时
+        
         // 添加详细的信号处理调试信息  
-    warn!("SIGNAL_DEBUG: Handling signal {:?} for task_id={}, process_id={}",   
-        signal, self.task.get_task_id(), self.task.process_id);  
-     warn!("SIGNAL_DEBUG: Signal {:?} source analysis for task {}", signal, self.task.get_task_id());  
-warn!("SIGNAL_DEBUG: Current PC: {:#x}", self.task.force_cx_ref()[TrapFrameArgs::SEPC]);  
-  
-// 检查信号是否由特定地址访问引起  
-if signal == SignalFlags::SIGSEGV {  
-    let current_pc = self.task.force_cx_ref()[TrapFrameArgs::SEPC];  
-    warn!("SIGNAL_DEBUG: SIGSEGV at PC {:#x} - likely caused by memory access failure", current_pc);  
-} 
+        warn!("SIGNAL_DEBUG: Handling signal {:?} for task_id={}, process_id={}",   
+            signal, self.task.get_task_id(), self.task.process_id);  
+        warn!("SIGNAL_DEBUG: Signal {:?} source analysis for task {}", signal, self.task.get_task_id());  
+        warn!("SIGNAL_DEBUG: Current PC: {:#x}", self.task.force_cx_ref()[TrapFrameArgs::SEPC]);  
+        
+        // 检查信号是否由特定地址访问引起  
+        if signal == SignalFlags::SIGSEGV {  
+            let current_pc = self.task.force_cx_ref()[TrapFrameArgs::SEPC];  
+            warn!("SIGNAL_DEBUG: SIGSEGV at PC {:#x} - likely caused by memory access failure", current_pc);  
+        } 
     // 特别关注 SIGSEGV 信号  
     if signal == SignalFlags::SIGSEGV {  
         warn!("SIGNAL_DEBUG: SIGSEGV received - checking memory layout");  
@@ -45,7 +49,12 @@ if signal == SignalFlags::SIGSEGV {
         // if the signal is SIGKILL, then exit the task immediately.
         // the SIGKILL can't be catched and be ignored.
         if signal == SignalFlags::SIGKILL {
+            warn!("SIGNAL_DEBUG: SIGKILL received for task {}, forcing immediate exit", self.task.get_task_id());
+            warn!("SIGNAL_DEBUG: This usually indicates test timeout or forced termination");
+            
+            // 立即强制退出，不进行任何其他处理
             self.task.exit_with_signal(signal.num());
+            return; // 确保不会继续执行后续代码
         }
 
         // get the signal action for the signal.
@@ -506,5 +515,19 @@ if signal == SignalFlags::SIGSEGV {
         
         info!("Signal handling completed for task {}, returning to PC: {:#x}", 
               self.task.get_task_id(), cx_ref[TrapFrameArgs::SEPC]);
+        
+        // 检查信号处理是否超时
+        let signal_time = polyhal::time::Time::now().raw() - signal_start_time;
+        if signal_time > max_signal_time {
+            warn!("Signal handling for {:?} took too long ({} ns), forcing cleanup", signal, signal_time);
+            // 强制清理信号状态，防止阻塞
+            {
+                let mut tcb = self.task.tcb.write();
+                tcb.signal.remove_signal(signal.clone());
+                if let Some(index) = signal.real_time_index() {
+                    tcb.signal_queue[index] = 0;
+                }
+            }
+        }
     }
 }

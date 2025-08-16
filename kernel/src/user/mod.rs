@@ -19,6 +19,7 @@ use alloc::vec::Vec;
 pub mod entry;
 pub mod signal;
 pub mod socket_pair;
+use syscalls::Errno;
 
 pub struct UserTaskContainer {
     pub task: Arc<UserTask>,
@@ -459,6 +460,10 @@ impl UserTaskContainer {
             let sstart = Time::now().raw();
             let syscall_id = cx_ref[TrapFrameArgs::SYSCALL];
 
+            // 添加系统调用超时保护
+            let syscall_start_time = Time::now().raw();
+            let max_syscall_time = 30_000_000_000; // 30秒超时
+
             if syscall_id == Sysno::rt_sigreturn.id() as _ {
                 // 执行rt_sigreturn系统调用来恢复信号上下文
                 let result = self.sys_sigreturn().await
@@ -474,11 +479,20 @@ impl UserTaskContainer {
                 .map_or_else(|e| -e.into_raw() as isize, |x| x as isize)
                 as usize;
 
-            cx_ref[TrapFrameArgs::RET] = result;
+            // 检查系统调用是否超时
+            let syscall_time = Time::now().raw() - syscall_start_time;
+            if syscall_time > max_syscall_time {
+                warn!("System call {} took too long ({} ns), forcing timeout", syscall_id, syscall_time);
+                // 强制返回超时错误
+                cx_ref[TrapFrameArgs::RET] = -Errno::ETIMEDOUT.into_raw() as usize;
+            } else {
+                cx_ref[TrapFrameArgs::RET] = result;
+            }
+            
             // 记录最近一次系统调用号与返回值（用于崩溃前分析）
             unsafe {
                 LAST_SYSCALL.store(syscall_id, core::sync::atomic::Ordering::Relaxed);
-                LAST_RETVAL.store(result, core::sync::atomic::Ordering::Relaxed);
+                LAST_RETVAL.store(cx_ref[TrapFrameArgs::RET], core::sync::atomic::Ordering::Relaxed);
             }
             
             // 计算内核态执行时间（以时钟滴答为单位）

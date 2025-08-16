@@ -41,7 +41,18 @@ impl Future for WaitPid {
         drop(inner);
         match res {
             Some(task) => Poll::Ready(Ok(task.clone())),
-            None => Poll::Pending,
+            None => {
+                // 添加超时检测：如果等待时间过长，记录警告
+                static mut WAIT_COUNT: usize = 0;
+                unsafe {
+                    WAIT_COUNT += 1;
+                    if WAIT_COUNT > 10000 {
+                        log::warn!("WAIT_TIMEOUT_DEBUG: WaitPid operation taking too long, possible deadlock");
+                        WAIT_COUNT = 0;
+                    }
+                }
+                Poll::Pending
+            }
         }
     }
 }
