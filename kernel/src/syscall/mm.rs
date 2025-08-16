@@ -1,4 +1,5 @@
 use super::SysResult;
+use super::types::fd::IoVec;
 use crate::syscall::types::mm::{MSyncFlags, MapFlags, MmapProt, ProtFlags};
 use crate::tasks::{MemArea, MemType};
 use crate::user::UserTaskContainer;
@@ -8,6 +9,9 @@ use log::{debug, warn};
 use polyhal::VirtAddr;
 use runtime::frame::alignup;
 use syscalls::Errno;
+use executor::tid2task;
+use alloc::sync::Arc;
+use crate::tasks::UserTask;
 
 // The high 25bits in sv39 should be the same as bit 38.
 const MAP_AREA_START: usize = 0x2_0000_0000;
@@ -38,7 +42,9 @@ impl UserTaskContainer {
             "[task {}] sys_mmap @ start: {:#x}, len: {:#x}, prot: {:?}, flags: {:?}, fd: {}, offset: {}",
             self.tid, start, len, prot, flags, fd as isize, off
         );
-        let file = self.task.get_fd(fd);
+        // 对 MAP_ANONYMOUS 忽略 fd
+        let is_anon = flags.contains(MapFlags::MAP_ANONYMOUS);
+        let file = if is_anon { None } else { self.task.get_fd(fd) };
 
         let addr = self.task.get_last_free_addr();
 
@@ -117,9 +123,15 @@ impl UserTaskContainer {
                 .ok_or(Errno::EFAULT)?;
         };
 
-        if let Some(file) = file {
-            let buffer = UserRef::<u8>::from(addr).slice_mut_with_len(len);
-            file.readat(off, buffer)?;
+        // 仅在非匿名映射时预读底层文件内容；匿名映射应为零页
+        if !is_anon {
+            if let Some(file) = file {
+                // 当 PROT_NONE 时跳过写入用户页以避免权限冲突
+                if !prot.is_empty() {
+                    let buffer = UserRef::<u8>::from(addr).slice_mut_with_len(len);
+                    file.readat(off, buffer)?;
+                }
+            }
         }
         Ok(addr.into())
     }
@@ -151,6 +163,185 @@ impl UserTaskContainer {
         );
         // use it temporarily
         Ok(0)
+    }
+
+    // ---------------------------------------------------------------------
+    // process_vm_{readv,writev}
+    // ---------------------------------------------------------------------
+    pub async fn sys_process_vm_readv(
+        &self,
+        pid: isize,
+        lvec: UserRef<IoVec>,
+        liovcnt: usize,
+        rvec: UserRef<IoVec>,
+        riovcnt: usize,
+        flags: usize,
+    ) -> SysResult {
+        self.process_vm_rw(pid, lvec, liovcnt, rvec, riovcnt, flags, true).await
+    }
+
+    pub async fn sys_process_vm_writev(
+        &self,
+        pid: isize,
+        lvec: UserRef<IoVec>,
+        liovcnt: usize,
+        rvec: UserRef<IoVec>,
+        riovcnt: usize,
+        flags: usize,
+    ) -> SysResult {
+        self.process_vm_rw(pid, lvec, liovcnt, rvec, riovcnt, flags, false).await
+    }
+
+    async fn process_vm_rw(
+        &self,
+        pid: isize,
+        lvec: UserRef<IoVec>,
+        liovcnt: usize,
+        rvec: UserRef<IoVec>,
+        riovcnt: usize,
+        flags: usize,
+        is_read: bool, // true: read remote->local; false: write local->remote
+    ) -> SysResult {
+        debug!(
+            "process_vm_{} @ pid: {} lvec:{:#x} liovcnt:{} rvec:{:#x} riovcnt:{} flags:{}",
+            if is_read { "readv" } else { "writev" },
+            pid, lvec.addr(), liovcnt, rvec.addr(), riovcnt, flags
+        );
+
+        // flags 必须为 0
+        if flags != 0 { return Err(Errno::EINVAL); }
+
+        // 计数检查
+        const IOV_MAX: usize = 1024;
+        if liovcnt == 0 || riovcnt == 0 { return Err(Errno::EINVAL); }
+        if liovcnt > IOV_MAX || riovcnt > IOV_MAX { return Err(Errno::EINVAL); }
+
+        // 目标进程查找
+        let remote = match tid2task(pid as usize) {
+            Some(t) => t.downcast_arc::<UserTask>().map_err(|_| Errno::ESRCH)?,
+            None => return Err(Errno::ESRCH),
+        };
+
+        // iovec 数组指针有效性
+        let iovec_size = core::mem::size_of::<IoVec>();
+        let lvec_total = liovcnt.checked_mul(iovec_size).ok_or(Errno::EINVAL)?;
+        let rvec_total = riovcnt.checked_mul(iovec_size).ok_or(Errno::EINVAL)?;
+
+        if !self.is_user_range_mapped(self.task.clone(), lvec.addr(), lvec_total) { return Err(Errno::EFAULT); }
+        if !self.is_user_range_mapped(self.task.clone(), rvec.addr(), rvec_total) { return Err(Errno::EFAULT); }
+
+        // 读取本地的 iovec 数组
+        let local_iovs = lvec.slice_mut_with_len(liovcnt);
+        let remote_iovs = rvec.slice_mut_with_len(riovcnt);
+
+        // 基本参数校验：长度求和不溢出，且不超过 isize::MAX
+        let mut local_total: usize = 0;
+        for v in local_iovs.iter() {
+            if v.len == 0 { continue; }
+            // 负数传入会变为 usize::MAX → 直接判定 EINVAL
+            if v.len > isize::MAX as usize { return Err(Errno::EINVAL); }
+            local_total = local_total.checked_add(v.len).ok_or(Errno::EINVAL)?;
+            if v.base == 0 || v.base == usize::MAX { return Err(Errno::EFAULT); }
+        }
+        let mut remote_total: usize = 0;
+        for v in remote_iovs.iter() {
+            if v.len == 0 { continue; }
+            if v.len > isize::MAX as usize { return Err(Errno::EINVAL); }
+            remote_total = remote_total.checked_add(v.len).ok_or(Errno::EINVAL)?;
+            if v.base == 0 || v.base == usize::MAX { return Err(Errno::EFAULT); }
+        }
+        if local_total == 0 || remote_total == 0 { return Err(Errno::EINVAL); }
+
+        // 预校验所有涉及的地址区间是否映射
+        // read:  远程可读, 本地可写
+        // write: 本地可读, 远程可写
+        for v in local_iovs.iter() {
+            if v.len == 0 { continue; }
+            if is_read {
+                if !self.is_user_range_mapped(self.task.clone(), v.base, v.len) { return Err(Errno::EFAULT); }
+            } else {
+                if !self.is_user_range_mapped(self.task.clone(), v.base, v.len) { return Err(Errno::EFAULT); }
+            }
+        }
+        for v in remote_iovs.iter() {
+            if v.len == 0 { continue; }
+            if !self.is_user_range_mapped(remote.clone(), v.base, v.len) { return Err(Errno::EFAULT); }
+        }
+
+        // 执行拷贝：按顺序在两个 iovec 列表之间搬运
+        let mut l_idx = 0usize;
+        let mut r_idx = 0usize;
+        let mut l_off = 0usize;
+        let mut r_off = 0usize;
+        let mut done = 0usize;
+
+        while l_idx < liovcnt && r_idx < riovcnt {
+            let l_curr = &local_iovs[l_idx];
+            let r_curr = &remote_iovs[r_idx];
+            let l_addr = l_curr.base + l_off;
+            let r_addr = r_curr.base + r_off;
+            let l_left = l_curr.len - l_off;
+            let r_left = r_curr.len - r_off;
+            let want = core::cmp::min(l_left, r_left);
+            if want == 0 { break; }
+
+            let copied = if is_read {
+                // remote -> local
+                self.copy_between_tasks(self.task.clone(), l_addr, remote.clone(), r_addr, want)?
+            } else {
+                // local -> remote
+                self.copy_between_tasks(remote.clone(), r_addr, self.task.clone(), l_addr, want)?
+            };
+
+            done = done.saturating_add(copied);
+            l_off += copied;
+            r_off += copied;
+            if l_off >= l_curr.len { l_idx += 1; l_off = 0; }
+            if r_off >= r_curr.len { r_idx += 1; r_off = 0; }
+        }
+
+        Ok(done)
+    }
+
+    fn is_user_range_mapped(&self, task: Arc<UserTask>, addr: usize, len: usize) -> bool {
+        if len == 0 { return true; }
+        let start = addr;
+        let end = match addr.checked_add(len) { Some(v) => v, None => return false };
+        let mut cur = start & !(PAGE_SIZE - 1);
+        while cur < end {
+            if task.page_table.translate(VirtAddr::from(cur)).is_none() { return false; }
+            cur = cur.saturating_add(PAGE_SIZE);
+        }
+        true
+    }
+
+    fn copy_between_tasks(
+        &self,
+        dst_task: Arc<UserTask>, dst_addr: usize,
+        src_task: Arc<UserTask>, src_addr: usize,
+        mut len: usize,
+    ) -> Result<usize, Errno> {
+        let mut total = 0usize;
+        let mut s = src_addr;
+        let mut d = dst_addr;
+        while len > 0 {
+            let s_page_off = s & (PAGE_SIZE - 1);
+            let d_page_off = d & (PAGE_SIZE - 1);
+            let s_pp = src_task.page_table.translate(VirtAddr::from(s & !(PAGE_SIZE - 1)))
+                .ok_or(Errno::EFAULT)?.0;
+            let d_pp = dst_task.page_table.translate(VirtAddr::from(d & !(PAGE_SIZE - 1)))
+                .ok_or(Errno::EFAULT)?.0;
+            let s_chunk = PAGE_SIZE - s_page_off;
+            let d_chunk = PAGE_SIZE - d_page_off;
+            let chunk = core::cmp::min(len, core::cmp::min(s_chunk, d_chunk));
+            unsafe {
+                let src_ptr = s_pp.get_ptr::<u8>().add(s_page_off);
+                let dst_ptr = d_pp.get_mut_ptr::<u8>().add(d_page_off);
+                dst_ptr.copy_from_nonoverlapping(src_ptr, chunk);
+            }
+            s += chunk; d += chunk; len -= chunk; total += chunk;
+        }
+        Ok(total)
     }
 
     pub async fn sys_set_robust_list(&self, head: usize, len: usize) -> SysResult {

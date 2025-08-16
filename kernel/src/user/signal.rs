@@ -466,6 +466,19 @@ if signal == SignalFlags::SIGSEGV {
             signal,
             self.task.get_task_id()
         );
+        // 关键修复：清除已处理的信号，防止无限循环
+        {
+            let mut tcb = self.task.tcb.write();
+            if tcb.signal.has_sig(signal.clone()) {
+                tcb.signal.remove_signal(signal.clone());
+                // 对于实时信号，也要清除队列计数
+                if let Some(index) = signal.real_time_index() {
+                    if tcb.signal_queue[index] > 0 {
+                        tcb.signal_queue[index] -= 1;
+                    }
+                }
+            }
+        }
         // restore sigmask to the mask before doing the signal.
         self.task.tcb.write().sigmask = task_mask;
         *cx_ref = store_cx;

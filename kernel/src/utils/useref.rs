@@ -57,6 +57,12 @@ impl<T> UserRef<T> {
             return &mut [];
         }
 
+        // 检查地址有效性
+        if self.addr.raw() == 0 || self.addr.raw() == usize::MAX {
+            log::warn!("UserRef: invalid address {:#x} for slice_mut_with_len", self.addr.raw());
+            return &mut [];
+        }
+
         let start_addr = self.addr.raw();
         let element_size = core::mem::size_of::<T>();
         let total_bytes = len * element_size;

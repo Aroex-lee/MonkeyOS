@@ -2,7 +2,7 @@ use core::cmp;
 
 use alloc::{
     collections::VecDeque,
-    sync::{Arc, Weak},
+    sync::Arc,
 };
 use sync::Mutex;
 use syscalls::Errno;
@@ -11,8 +11,27 @@ use vfscore::{INodeInterface, PollEvent, StatMode, VfsResult};
 // 管道缓冲区大小限制，适中的大小既能处理lmbench又不会影响其他测试
 const PIPE_BUFFER_SIZE: usize = 0x10000; // 64KB
 
+struct PipeInner {
+    queue: VecDeque<u8>,
+    reader_open: bool,
+    writer_open: bool,
+    capacity: usize,
+}
+
 // pipe sender, just can write.
-pub struct PipeSender(Arc<Mutex<VecDeque<u8>>>);
+pub struct PipeSender(Arc<Mutex<PipeInner>>);
+
+impl PipeSender {
+    pub fn get_capacity(&self) -> usize {
+        self.0.lock().capacity
+    }
+    pub fn set_capacity(&self, size: usize) -> usize {
+        let mut inner = self.0.lock();
+        let min_needed = inner.queue.len();
+        inner.capacity = core::cmp::max(size, min_needed);
+        inner.capacity
+    }
+}
 
 impl INodeInterface for PipeSender {
     fn writeat(&self, _offset: usize, buffer: &[u8]) -> VfsResult<usize> {
@@ -21,32 +40,31 @@ impl INodeInterface for PipeSender {
         }
         
         log::debug!("write pipe: {} bytes", buffer.len());
-        let mut queue = self.0.lock();
-        
-        // 对于lmbench这样的小数据传输（通常是单字节令牌），优先处理
-        // 确保小数据写入不会被阻塞
-        if buffer.len() <= 16 {
-            // 小数据直接写入，不检查缓冲区大小限制
-            queue.extend(buffer.iter());
-            log::debug!("wrote small data {} bytes to pipe, queue len: {}", buffer.len(), queue.len());
-            Ok(buffer.len())
-        } else if queue.len() + buffer.len() <= PIPE_BUFFER_SIZE {
-            // 大数据需要检查缓冲区容量
-            queue.extend(buffer.iter());
-            log::debug!("wrote {} bytes to pipe, queue len: {}", buffer.len(), queue.len());
-            Ok(buffer.len())
-        } else {
-            // 缓冲区满，返回EWOULDBLOCK
-            log::debug!("pipe buffer full, returning EWOULDBLOCK");
-            Err(Errno::EWOULDBLOCK)
+        let mut inner = self.0.lock();
+        if !inner.reader_open {
+            // No readers: EPIPE
+            return Err(Errno::EPIPE);
         }
+        let cap = inner.capacity.saturating_sub(inner.queue.len());
+        if cap == 0 {
+            // 缓冲区已满
+            log::debug!("pipe buffer full, returning EWOULDBLOCK");
+            return Err(Errno::EWOULDBLOCK);
+        }
+        let wlen = core::cmp::min(buffer.len(), cap);
+        inner.queue.extend(buffer[..wlen].iter());
+        log::debug!("wrote {} bytes to pipe, queue len: {}", wlen, inner.queue.len());
+        Ok(wlen)
     }
 
     fn poll(&self, events: PollEvent) -> VfsResult<PollEvent> {
         let mut res = PollEvent::NONE;
-        if events.contains(PollEvent::POLLOUT) {
-            let queue_len = self.0.lock().len();
-            if queue_len <= PIPE_BUFFER_SIZE {
+        let inner = self.0.lock();
+        if !inner.reader_open {
+            // 对写端，读端关闭：报告挂起/错误
+            res |= PollEvent::POLLHUP | PollEvent::POLLERR;
+        } else if events.contains(PollEvent::POLLOUT) {
+            if inner.queue.len() < inner.capacity {
                 res |= PollEvent::POLLOUT;
             }
         }
@@ -60,9 +78,12 @@ impl INodeInterface for PipeSender {
 }
 
 // pipe reader, just can read.
-pub struct PipeReceiver {
-    queue: Arc<Mutex<VecDeque<u8>>>,
-    sender: Weak<PipeSender>,
+pub struct PipeReceiver(Arc<Mutex<PipeInner>>);
+
+impl PipeReceiver {
+    pub fn get_capacity(&self) -> usize {
+        self.0.lock().capacity
+    }
 }
 
 impl INodeInterface for PipeReceiver {
@@ -71,14 +92,14 @@ impl INodeInterface for PipeReceiver {
             return Ok(0);
         }
         
-        let mut queue = self.queue.lock();
-        let available = queue.len();
+        let mut inner = self.0.lock();
+        let available = inner.queue.len();
         let requested = buffer.len();
         
         if available > 0 {
             // 有数据可读
             let rlen = cmp::min(available, requested);
-            queue
+            inner.queue
                 .drain(..rlen)
                 .enumerate()
                 .into_iter()
@@ -87,12 +108,11 @@ impl INodeInterface for PipeReceiver {
                 });
             
             log::debug!("pipe read successful: {} bytes, remaining in queue: {}", 
-                       rlen, queue.len());
+                       rlen, inner.queue.len());
             Ok(rlen)
         } else {
             // 没有数据可读
-            let sender_alive = Weak::strong_count(&self.sender) > 0;
-            if sender_alive {
+            if inner.writer_open {
                 // 发送端仍然存在，返回EWOULDBLOCK等待数据
                 log::debug!("pipe empty but sender exists, returning EWOULDBLOCK");
                 Err(Errno::EWOULDBLOCK)
@@ -106,21 +126,19 @@ impl INodeInterface for PipeReceiver {
 
     fn poll(&self, events: PollEvent) -> VfsResult<PollEvent> {
         let mut res = PollEvent::NONE;
-        let queue_len = self.queue.lock().len();
-        let sender_alive = Weak::strong_count(&self.sender) > 0;
+        let inner = self.0.lock();
+        let queue_len = inner.queue.len();
+        let sender_alive = inner.writer_open;
         
         if events.contains(PollEvent::POLLIN) {
             if queue_len > 0 {
                 res |= PollEvent::POLLIN;
             } else if !sender_alive {
-                res |= PollEvent::POLLERR;
+                // 写端已关闭且队列为空，返回挂起（可读到EOF）
+                res |= PollEvent::POLLIN | PollEvent::POLLHUP;
             }
         }
-        if events.contains(PollEvent::POLLERR) {
-            if queue_len == 0 && !sender_alive {
-                res |= PollEvent::POLLERR;
-            }
-        }
+        // 对于管道，写端关闭不是错误，不设置 POLLERR
         Ok(res)
     }
 
@@ -131,13 +149,28 @@ impl INodeInterface for PipeReceiver {
 }
 
 pub fn create_pipe() -> (Arc<PipeReceiver>, Arc<PipeSender>) {
-    let queue = Arc::new(Mutex::new(VecDeque::new()));
-    let sender = Arc::new(PipeSender(queue.clone()));
-    let receiver = Arc::new(PipeReceiver {
-        queue: queue.clone(),
-        sender: Arc::downgrade(&sender),
-    });
-    
+    let inner = Arc::new(Mutex::new(PipeInner {
+        queue: VecDeque::new(),
+        reader_open: true,
+        writer_open: true,
+        capacity: PIPE_BUFFER_SIZE,
+    }));
+    let receiver = Arc::new(PipeReceiver(inner.clone()));
+    let sender = Arc::new(PipeSender(inner.clone()));
     log::debug!("created new pipe pair");
     (receiver, sender)
+}
+
+impl Drop for PipeReceiver {
+    fn drop(&mut self) {
+        let mut inner = self.0.lock();
+        inner.reader_open = false;
+    }
+}
+
+impl Drop for PipeSender {
+    fn drop(&mut self) {
+        let mut inner = self.0.lock();
+        inner.writer_open = false;
+    }
 }

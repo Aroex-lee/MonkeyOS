@@ -1,17 +1,44 @@
 use crate::{dentry::get_mounted, pathbuf::PathBuf, WaitBlockingRead, WaitBlockingWrite};
-use alloc::{string::String, sync::Arc, vec::Vec};
+use alloc::{collections::BTreeMap, string::String, sync::Arc, vec::Vec};
 use sync::Mutex;
 use syscalls::Errno;
 use vfscore::{
     DirEntry, Dirent64, FileType, INodeInterface, OpenFlags, PollEvent, SeekFrom, Stat, StatFS,
     TimeSpec, VfsResult,
 };
+use sync::{Lazy, RwLock};
+use crate::alloc::string::ToString;
 
 pub struct File {
     pub inner: Arc<dyn INodeInterface>,
     path_buf: PathBuf,
     pub offset: Mutex<usize>,
     pub flags: Mutex<OpenFlags>,
+}
+
+// 简易权限注册表：记录按路径创建的权限位（仅 0o777 部分）
+static PATH_MODE_REGISTRY: Lazy<RwLock<BTreeMap<String, u32>>> = Lazy::new(|| RwLock::new(BTreeMap::new()));
+// 记录路径的拥有者(uid, gid)与权限位（0o777）。用于简单权限与属主覆盖
+static PATH_ATTR_REGISTRY: Lazy<RwLock<BTreeMap<String, (u32, u32, u32)>>> = Lazy::new(|| RwLock::new(BTreeMap::new()));
+
+/// 记录某个绝对路径的权限（仅 0o777）
+pub fn record_mode_for_path(path: &str, perm_0o777: u32) {
+    let mut map = PATH_MODE_REGISTRY.write();
+    map.insert(path.to_string(), perm_0o777 & 0o777);
+}
+
+fn lookup_mode_for_path(path: &str) -> Option<u32> {
+    PATH_MODE_REGISTRY.read().get(path).copied()
+}
+
+/// 记录路径的拥有者(uid, gid)与权限（0o777）
+pub fn record_attrs_for_path(path: &str, uid: u32, gid: u32, perm_0o777: u32) {
+    let mut map = PATH_ATTR_REGISTRY.write();
+    map.insert(path.to_string(), (uid, gid, perm_0o777 & 0o777));
+}
+
+fn lookup_attrs_for_path(path: &str) -> Option<(u32, u32, u32)> {
+    PATH_ATTR_REGISTRY.read().get(path).copied()
 }
 
 impl<'a> File {
@@ -69,7 +96,8 @@ impl<'a> File {
         if flags.contains(OpenFlags::O_RDWR) | flags.contains(OpenFlags::O_WRONLY) {
             Ok(())
         } else {
-            Err(Errno::EPERM)
+            // Linux 语义：对只读打开的 fd 执行写操作应返回 EBADF
+            Err(Errno::EBADF)
         }
     }
 
@@ -248,6 +276,31 @@ impl File {
     pub fn stat(&self, stat: &mut Stat) -> Result<(), Errno> {
         self.inner.stat(stat)?;
         stat.dev = 0;
+        // 若注册表中存在该路径的权限记录，则覆盖 stat.mode 的权限位
+        if let Some(perm) = lookup_mode_for_path(&self.path()) {
+            use vfscore::StatMode;
+            // 保留类型与SUID/SGID位
+            let type_bits = stat.mode.intersection(StatMode::TYPE_MASK | StatMode::SET_UID | StatMode::SET_GID);
+            let mut perm_bits = StatMode::NULL;
+            // owner
+            if (perm & 0o400) != 0 { perm_bits |= StatMode::OWNER_READ; }
+            if (perm & 0o200) != 0 { perm_bits |= StatMode::OWNER_WRITE; }
+            if (perm & 0o100) != 0 { perm_bits |= StatMode::OWNER_EXEC; }
+            // group
+            if (perm & 0o040) != 0 { perm_bits |= StatMode::GROUP_READ; }
+            if (perm & 0o020) != 0 { perm_bits |= StatMode::GROUP_WRITE; }
+            if (perm & 0o010) != 0 { perm_bits |= StatMode::GROUP_EXEC; }
+            // other
+            if (perm & 0o004) != 0 { perm_bits |= StatMode::OTHER_READ; }
+            if (perm & 0o002) != 0 { perm_bits |= StatMode::OTHER_WRITE; }
+            if (perm & 0o001) != 0 { perm_bits |= StatMode::OTHER_EXEC; }
+            stat.mode = type_bits | perm_bits;
+        }
+        // 覆盖 uid/gid（若有记录）
+        if let Some((uid, gid, _)) = lookup_attrs_for_path(&self.path()) {
+            stat.uid = uid;
+            stat.gid = gid;
+        }
         Ok(())
     }
 
@@ -273,7 +326,19 @@ impl File {
     }
 
     pub fn poll(&self, events: PollEvent) -> Result<PollEvent, Errno> {
-        self.inner.poll(events)
+        let requested = events.clone();
+        match self.inner.poll(events) {
+            Ok(ev) => Ok(ev),
+            Err(Errno::EPERM) => {
+                // Fallback: for regular files (and simple nodes without poll), consider them always ready
+                // Return only the requested readiness bits
+                let mut ready = PollEvent::NONE;
+                if requested.contains(PollEvent::POLLIN) { ready |= PollEvent::POLLIN; }
+                if requested.contains(PollEvent::POLLOUT) { ready |= PollEvent::POLLOUT; }
+                Ok(ready)
+            }
+            Err(e) => Err(e),
+        }
     }
 }
 

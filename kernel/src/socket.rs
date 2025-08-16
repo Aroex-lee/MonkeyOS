@@ -32,6 +32,14 @@ impl NetType {
 pub struct SocketOptions {
     pub wsize: usize,
     pub rsize: usize,
+    // Minimal setsockopt state for LTP
+    pub reuseaddr: bool,
+    pub reuseport: bool,
+    pub keepalive: bool,
+    pub broadcast: bool,
+    pub rcvbuf: u32,
+    pub sndbuf: u32,
+    pub tcp_nodelay: bool,
 }
 
 #[allow(dead_code)]
@@ -74,7 +82,17 @@ impl Socket {
             domain,
             net_type,
             inner,
-            options: Mutex::new(SocketOptions { wsize: 0, rsize: 0 }),
+            options: Mutex::new(SocketOptions {
+                wsize: 0,
+                rsize: 0,
+                reuseaddr: false,
+                reuseport: false,
+                keepalive: false,
+                broadcast: false,
+                rcvbuf: 212992, // Linux default often ~212992
+                sndbuf: 212992,
+                tcp_nodelay: false,
+            }),
             buf: Mutex::new(vec![]),
         })
     }
@@ -96,7 +114,17 @@ impl Socket {
             domain,
             net_type,
             inner,
-            options: Mutex::new(SocketOptions { wsize: 0, rsize: 0 }),
+            options: Mutex::new(SocketOptions {
+                wsize: 0,
+                rsize: 0,
+                reuseaddr: false,
+                reuseport: false,
+                keepalive: false,
+                broadcast: false,
+                rcvbuf: 212992,
+                sndbuf: 212992,
+                tcp_nodelay: false,
+            }),
             buf: Mutex::new(vec![]),
         })
     }

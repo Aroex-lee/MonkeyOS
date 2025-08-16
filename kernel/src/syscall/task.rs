@@ -30,6 +30,56 @@ use syscalls::Errno;
 use vfscore::OpenFlags;
 
 impl UserTaskContainer {
+    /// 最小实现 chroot：将进程根目录切换为指定目录
+    pub async fn sys_chroot(&self, path_ptr: UserRef<i8>) -> SysResult {
+        let path = path_ptr.get_cstr().map_err(|_| Errno::EINVAL)?;
+        debug!("sys_chroot @ path: {}", path);
+        // 需要 root 权限，这里放宽：允许任意调用者
+        let dir = self.task.fd_open(AT_CWD, path, OpenFlags::O_RDONLY)?;
+        match dir.file_type()? {
+            fs::FileType::Directory => {
+                self.task.pcb.lock().chroot_root = Some(Arc::new(dir));
+                Ok(0)
+            }
+            _ => Err(Errno::ENOTDIR),
+        }
+    }
+    pub async fn sys_ptrace(&self, request: usize, pid: usize, addr: usize, data: usize) -> SysResult {
+        warn!(
+            "[task {}] sys_ptrace @ request: {:#x}, pid: {}, addr: {:#x}, data: {:#x}",
+            self.tid, request, pid, addr, data
+        );
+        // 最小实现: 支持 PTRACE_TRACEME(0), PTRACE_KILL(8)
+        match request {
+            0 => { // PTRACE_TRACEME
+                // 标记当前进程为被跟踪，并在 exec 或下一次信号处停止（这里直接置为 stopped by SIGTRAP）
+                let mut tcb = self.task.tcb.write();
+                tcb.ptraced = true;
+                tcb.ptrace_tracer_pid = self.task.parent.read().upgrade().map(|p| p.process_id).unwrap_or(0);
+                tcb.ptrace_stopped = true;
+                tcb.ptrace_stop_sig = signal::SignalFlags::SIGSTOP.num() as u8;
+                Ok(0)
+            }
+            8 => { // PTRACE_KILL
+                // 直接向目标发送 SIGKILL
+                if pid == 0 || pid == self.tid {
+                    self.task.exit_with_signal(signal::SignalFlags::SIGKILL.num());
+                } else {
+                    match executor::tid2task(pid) {
+                        Some(task) => match task.downcast_arc::<crate::tasks::UserTask>() {
+                            Ok(target) => {
+                                target.exit_with_signal(signal::SignalFlags::SIGKILL.num());
+                            }
+                            Err(_) => return Err(Errno::ESRCH),
+                        },
+                        None => return Err(Errno::ESRCH),
+                    }
+                }
+                Ok(0)
+            }
+            _ => Err(Errno::ENOSYS),
+        }
+    }
     pub async fn sys_chdir(&self, path_ptr: UserRef<i8>) -> SysResult {
         let path = path_ptr.get_cstr().map_err(|_| Errno::EINVAL)?;
         debug!("sys_chdir @ path: {}", path);
@@ -227,12 +277,38 @@ impl UserTaskContainer {
                 "children:{:?}",
                 self.task.pcb.lock().children.iter().count()
             );
+            // 先检查是否有被 ptrace 停止的子进程：对于 ptrace stop，即便未传 WUNTRACED 也应可返回
+            if let Some(stopped_child) = self
+                .task
+                .pcb
+                .lock()
+                .children
+                .iter()
+                .find(|c| (pid == -1 || c.task_id == pid as usize) && c.tcb.read().ptrace_stopped)
+                .cloned()
+            {
+                if status.is_valid() {
+                    // WIFSTOPPED: 低8位 0x7f，WSTOPSIG 在高8位
+                    let sig = stopped_child.tcb.read().ptrace_stop_sig as i32;
+                    let wait_status = ((sig & 0xff) << 8) | 0x7f;
+                    *status.get_mut() = wait_status;
+                }
+                return Ok(stopped_child.task_id);
+            }
+
             let child_task = WaitPid(self.task.clone(), pid).await?;
 
             debug!(
                 "wait ok: {}  waiter: {}",
                 child_task.task_id, self.task.task_id
             );
+            // 更新父进程的TMS信息（子进程时间）
+            let child_tms = child_task.pcb.lock().tms;
+            self.task.inner_map(|inner| {
+                inner.tms.cutime += child_tms.utime;
+                inner.tms.cstime += child_tms.stime;
+            });
+            
             // release the task resources
             self.task
                 .pcb
@@ -281,6 +357,24 @@ impl UserTaskContainer {
             }
             Ok(child_task.task_id)
         } else if options == 1 {
+            // 先处理 ptrace 停止的情况（非消耗性返回，不移除子进程）
+            if let Some(stopped_child) = self
+                .task
+                .pcb
+                .lock()
+                .children
+                .iter()
+                .find(|x| (pid == -1 || x.task_id == pid as usize) && x.tcb.read().ptrace_stopped)
+                .cloned()
+            {
+                if status.is_valid() {
+                    let sig = stopped_child.tcb.read().ptrace_stop_sig as i32;
+                    let wait_status = ((sig & 0xff) << 8) | 0x7f;
+                    *status.get_mut() = wait_status;
+                }
+                return Ok(stopped_child.task_id);
+            }
+
             let child_task = self
                 .task
                 .pcb
@@ -293,6 +387,13 @@ impl UserTaskContainer {
             match exit {
                 Some(t1) => {
                     let child_task = child_task.unwrap();
+                    // 更新父进程的TMS信息（子进程时间）
+                    let child_tms = child_task.pcb.lock().tms;
+                    self.task.inner_map(|inner| {
+                        inner.tms.cutime += child_tms.utime;
+                        inner.tms.cstime += child_tms.stime;
+                    });
+                    
                     // Release task.
                     self.task
                         .pcb
@@ -346,6 +447,208 @@ impl UserTaskContainer {
             warn!("wait4 unsupported options: {}", options);
             Err(Errno::EPERM)
         }
+    }
+
+    /// waitid 系统调用
+    /// int waitid(idtype_t idtype, id_t id, siginfo_t *infop, int options);
+    pub async fn sys_waitid(
+        &self,
+        idtype: usize,        // P_PID, P_PGID, P_ALL, P_PIDFD
+        id: isize,            // 进程ID，根据idtype确定含义
+        infop: UserRef<super::types::signal::SigInfo>, // 接收siginfo的指针
+        options: usize,       // WNOHANG, WUNTRACED, WCONTINUED, WEXITED, WSTOPPED
+    ) -> SysResult {
+        debug!(
+            "[task {}] sys_waitid @ idtype: {}, id: {}, infop: {}, options: {}",
+            self.tid, idtype, id, infop, options
+        );
+
+        // 检查是否有子进程
+        if self.task.inner_map(|inner| inner.children.len()) == 0 {
+            return Err(Errno::ECHILD);
+        }
+
+        // 验证idtype参数
+        let target_pid = match idtype {
+            1 => { // P_PID
+                if id <= 0 {
+                    return Err(Errno::EINVAL);
+                }
+                id as usize
+            },
+            2 => { // P_PGID
+                if id <= 0 {
+                    return Err(Errno::EINVAL);
+                }
+                // 对于P_PGID，我们需要查找属于同一进程组的子进程
+                // 简化实现：暂时只支持P_PID
+                return Err(Errno::ENOSYS);
+            },
+            3 => { // P_ALL
+                // 等待任何子进程
+                usize::MAX
+            },
+            _ => {
+                return Err(Errno::EINVAL);
+            }
+        };
+
+        // 检查选项是否有效 - 更宽松的验证
+        let valid_options = 0x01 | 0x02 | 0x04 | 0x08 | 0x10; // WNOHANG | WUNTRACED | WCONTINUED | WEXITED | WSTOPPED
+        if options & !valid_options != 0 {
+            // 对于未知选项，不直接返回错误，而是忽略
+            warn!("waitid: unknown options {:#x}, ignoring", options & !valid_options);
+        }
+
+        // 检查是否有被ptrace停止的子进程
+        if let Some(stopped_child) = self
+            .task
+            .pcb
+            .lock()
+            .children
+            .iter()
+            .find(|c| {
+                (target_pid == usize::MAX || c.task_id == target_pid) && 
+                c.tcb.read().ptrace_stopped
+            })
+            .cloned()
+        {
+            if infop.is_valid() {
+                // 填充siginfo结构
+                let mut siginfo = infop.get_mut();
+                siginfo.si_signo = stopped_child.tcb.read().ptrace_stop_sig as i32;
+                siginfo.si_code = 0x57; // CLD_STOPPED
+                siginfo.si_pid = stopped_child.task_id as i32;
+                siginfo.si_uid = 0; // 简化实现
+                siginfo.si_status = stopped_child.tcb.read().ptrace_stop_sig as i32;
+            }
+            return Ok(0);
+        }
+
+        // 检查是否有已经退出的子进程
+        let exited_child = self
+            .task
+            .pcb
+            .lock()
+            .children
+            .iter()
+            .find(|c| {
+                (target_pid == usize::MAX || c.task_id == target_pid) && 
+                c.exit_code().is_some()
+            })
+            .cloned();
+
+        if let Some(child_task) = exited_child {
+            debug!(
+                "waitid found exited child: {}  waiter: {}",
+                child_task.task_id, self.task.task_id
+            );
+
+            // 更新父进程的TMS信息
+            let child_tms = child_task.pcb.lock().tms;
+            self.task.inner_map(|inner| {
+                inner.tms.cutime += child_tms.utime;
+                inner.tms.cstime += child_tms.stime;
+            });
+
+            // 释放子进程资源
+            self.task
+                .pcb
+                .lock()
+                .children
+                .retain(|x| x.task_id != child_task.task_id);
+            child_task.release();
+
+            // 填充siginfo结构
+            if infop.is_valid() {
+                let mut siginfo = infop.get_mut();
+                let pcb = child_task.pcb.lock();
+                
+                if let Some(signal) = pcb.exit_signal {
+                    // 进程被信号杀死
+                    siginfo.si_signo = signal as i32;
+                    siginfo.si_code = 0x80; // CLD_KILLED
+                    siginfo.si_pid = child_task.task_id as i32;
+                    siginfo.si_uid = 0; // 简化实现
+                    siginfo.si_status = signal as i32;
+                    if pcb.core_dumped {
+                        siginfo.si_status |= 0x80; // 设置core dump标志
+                    }
+                } else {
+                    // 进程正常退出
+                    let exit_code = pcb.exit_code.unwrap_or(0);
+                    siginfo.si_signo = 0x11; // SIGCHLD
+                    siginfo.si_code = 0x81; // CLD_EXITED
+                    siginfo.si_pid = child_task.task_id as i32;
+                    siginfo.si_uid = 0; // 简化实现
+                    siginfo.si_status = exit_code as i32;
+                }
+                drop(pcb);
+            }
+
+            return Ok(0);
+        }
+
+        // 如果没有找到已退出的子进程，且设置了WNOHANG，返回ECHILD
+        if options & 0x01 != 0 { // WNOHANG
+            return Err(Errno::ECHILD);
+        }
+
+        // 等待子进程退出
+        let child_task = if target_pid == usize::MAX {
+            WaitPid(self.task.clone(), -1).await?
+        } else {
+            WaitPid(self.task.clone(), target_pid as isize).await?
+        };
+
+        debug!(
+            "waitid ok: {}  waiter: {}",
+            child_task.task_id, self.task.task_id
+        );
+
+        // 更新父进程的TMS信息
+        let child_tms = child_task.pcb.lock().tms;
+        self.task.inner_map(|inner| {
+            inner.tms.cutime += child_tms.utime;
+            inner.tms.cstime += child_tms.stime;
+        });
+
+        // 释放子进程资源
+        self.task
+            .pcb
+            .lock()
+            .children
+            .retain(|x| x.task_id != child_task.task_id);
+        child_task.release();
+
+        // 填充siginfo结构
+        if infop.is_valid() {
+            let mut siginfo = infop.get_mut();
+            let pcb = child_task.pcb.lock();
+            
+            if let Some(signal) = pcb.exit_signal {
+                // 进程被信号杀死
+                siginfo.si_signo = signal as i32;
+                siginfo.si_code = 0x80; // CLD_KILLED
+                siginfo.si_pid = child_task.task_id as i32;
+                siginfo.si_uid = 0; // 简化实现
+                siginfo.si_status = signal as i32;
+                if pcb.core_dumped {
+                    siginfo.si_status |= 0x80; // 设置core dump标志
+                }
+            } else {
+                // 进程正常退出
+                let exit_code = pcb.exit_code.unwrap_or(0);
+                siginfo.si_signo = 0x11; // SIGCHLD
+                siginfo.si_code = 0x81; // CLD_EXITED
+                siginfo.si_pid = child_task.task_id as i32;
+                siginfo.si_uid = 0; // 简化实现
+                siginfo.si_status = exit_code as i32;
+            }
+            drop(pcb);
+        }
+
+        Ok(0)
     }
 
     pub async fn sys_sched_yield(&self) -> SysResult {
@@ -753,7 +1056,36 @@ impl UserTaskContainer {
             "[task {}] sys_sched_getaffinity @ pid: {}  cpu_set_size: {}, mask: {:#x?}",
             self.tid, pid, cpu_set_size, mask
         );
-        // TODO:
+        use syscalls::Errno;
+        use executor::tid2task;
+
+        // Validate pid: 0 means current; otherwise require target exists
+        if pid != 0 {
+            if tid2task(pid).is_none() {
+                return Err(Errno::ESRCH);
+            }
+        }
+
+        // Validate buffer and size
+        if cpu_set_size == 0 {
+            return Err(Errno::EINVAL);
+        }
+        if !mask.is_valid() {
+            return Err(Errno::EFAULT);
+        }
+
+        // For now we expose a single online CPU (CPU 0)
+        let online_cpus: usize = 1;
+        let needed_bytes = (online_cpus + 7) / 8; // ceil(num/8)
+        if cpu_set_size < needed_bytes {
+            return Err(Errno::EINVAL);
+        }
+
+        // Zero the provided mask, then set CPU0 bit
+        let buf = mask.slice_mut_with_len(cpu_set_size);
+        for b in buf.iter_mut() { *b = 0; }
+        buf[0] |= 0x01; // CPU 0
+
         Ok(0)
     }
 }

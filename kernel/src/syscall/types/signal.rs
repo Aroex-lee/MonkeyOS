@@ -192,7 +192,10 @@ pub struct SigInfo {
     pub si_signo: i32,
     pub si_errno: i32,
     pub si_code: i32,
-    pub _pad: [u8; 116], // 填充到128字节，与glibc期待的大小一致
+    pub si_pid: i32,
+    pub si_uid: i32,
+    pub si_status: i32,
+    pub _pad: [u8; 104], // 填充到128字节，与glibc期待的大小一致
 }
 
 impl Default for SigInfo {
@@ -201,7 +204,10 @@ impl Default for SigInfo {
             si_signo: 0,
             si_errno: 0,
             si_code: 0,
-            _pad: [0; 116],
+            si_pid: 0,
+            si_uid: 0,
+            si_status: 0,
+            _pad: [0; 104],
         }
     }
 }

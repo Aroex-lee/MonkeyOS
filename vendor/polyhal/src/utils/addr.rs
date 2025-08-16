@@ -94,31 +94,51 @@ impl VirtAddr {
 
     #[inline]
     pub fn get_ptr<T>(&self) -> *const T {
-        self.0 as *const T
+        if self.0 == 0 {
+            core::ptr::null()
+        } else {
+            self.0 as *const T
+        }
     }
 
     #[inline]
     pub fn get_mut_ptr<T>(&self) -> *mut T {
-        self.0 as *mut T
+        if self.0 == 0 {
+            core::ptr::null_mut()
+        } else {
+            self.0 as *mut T
+        }
     }
 
     #[inline]
     pub fn get_ref<T>(&self) -> &'static T {
+        if self.0 == 0 {
+            panic!("Attempted to get reference from null address");
+        }
         unsafe { &*(self.0 as *const T) }
     }
 
     #[inline]
     pub fn get_mut_ref<T>(&self) -> &'static mut T {
+        if self.0 == 0 {
+            panic!("Attempted to get mutable reference from null address");
+        }
         unsafe { &mut *(self.0 as *mut T) }
     }
 
     #[inline]
     pub fn slice_with_len<T>(&self, len: usize) -> &'static [T] {
+        if self.0 == 0 || len == 0 {
+            return &[];
+        }
         unsafe { core::slice::from_raw_parts(self.get_ptr(), len) }
     }
 
     #[inline]
     pub fn slice_mut_with_len<T>(&self, len: usize) -> &'static mut [T] {
+        if self.0 == 0 || len == 0 {
+            return &mut [];
+        }
         unsafe { core::slice::from_raw_parts_mut(self.get_mut_ptr(), len) }
     }
 

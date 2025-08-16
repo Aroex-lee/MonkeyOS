@@ -449,8 +449,12 @@ impl UserTaskContainer {
         let escape_reason = run_user_task(cx_ref);
 
         if matches!(escape_reason, EscapeReason::SysCall) {
-            self.task
-                .inner_map(|inner| inner.tms.utime += (Time::now().raw() - ustart) as u64);
+            // 计算用户态执行时间（以时钟滴答为单位）
+            let user_time = (Time::now().raw() - ustart) / 10_000_000; // 转换为100Hz时钟滴答
+            if user_time > 0 {
+                self.task
+                    .inner_map(|inner| inner.tms.utime += user_time as u64);
+            }
 
             let sstart = Time::now().raw();
             let syscall_id = cx_ref[TrapFrameArgs::SYSCALL];
@@ -476,8 +480,13 @@ impl UserTaskContainer {
                 LAST_SYSCALL.store(syscall_id, core::sync::atomic::Ordering::Relaxed);
                 LAST_RETVAL.store(result, core::sync::atomic::Ordering::Relaxed);
             }
-            self.task
-                .inner_map(|inner| inner.tms.stime += (Time::now().raw() - sstart) as u64);
+            
+            // 计算内核态执行时间（以时钟滴答为单位）
+            let sys_time = (Time::now().raw() - sstart) / 10_000_000; // 转换为100Hz时钟滴答
+            if sys_time > 0 {
+                self.task
+                    .inner_map(|inner| inner.tms.stime += sys_time as u64);
+            }
         }
 
         UserTaskControlFlow::Continue

@@ -444,18 +444,27 @@ impl INodeInterface for Ext4FileWrapper {
         let file = self.inner.lock();
         let path = file.get_path();
         let path = path.to_str().unwrap();
-        let mut buffer = [0u8; 100];
-        let mut rsize = 0;
-        unsafe {
-            Errno::from_ret(ext4_readlink(
-                path.as_ptr() as _,
-                buffer.as_mut_ptr() as _,
-                buffer.len() as _,
-                &mut rsize,
-            ) as _)?;
+        // 采用可增长缓冲读取，避免 100 字节上限导致的截断
+        let mut cap: usize = 256;
+        let mut buf: Vec<u8> = vec![0u8; cap];
+        let mut rsize: usize = 0;
+        loop {
+            unsafe {
+                Errno::from_ret(ext4_readlink(
+                    path.as_ptr() as _,
+                    buf.as_mut_ptr() as _,
+                    buf.len() as _,
+                    &mut rsize,
+                ) as _)?;
+            }
+            if rsize < buf.len() { break; }
+            // 缓冲满了，扩大后重试（上限 8192，匹配常见 PATH_MAX）
+            if cap >= 8192 { break; }
+            cap = core::cmp::min(cap * 2, 8192);
+            buf.resize(cap, 0);
         }
-        let str = String::from_utf8_lossy(&buffer[..rsize]);
-        Ok(str.to_string())
+        let s = String::from_utf8_lossy(&buf[..rsize]);
+        Ok(s.to_string())
     }
 
     fn read_dir(&self) -> VfsResult<Vec<DirEntry>> {

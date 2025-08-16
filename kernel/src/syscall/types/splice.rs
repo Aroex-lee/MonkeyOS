@@ -20,3 +20,23 @@ impl Default for SpliceFlags {
         SpliceFlags::empty()
     }
 }
+
+/// vmsplice 相关的数据结构
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct IoVec {
+    pub iov_base: usize,  // 指向数据的指针
+    pub iov_len: usize,   // 数据的长度
+}
+
+impl Default for IoVec {
+    fn default() -> Self {
+        Self {
+            iov_base: 0,
+            iov_len: 0,
+        }
+    }
+}
+
+/// vmsplice 标志位
+pub const VMSPLICE_F_GIFT: usize = 0x01;  // 将页面作为"礼物"传递给内核

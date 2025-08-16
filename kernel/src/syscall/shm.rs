@@ -10,6 +10,36 @@ use runtime::frame::{frame_alloc_much, FrameTracker};
 use syscalls::Errno;
 use sync::Mutex;
 
+// 与 glibc 兼容的最小布局，仅用于 IPC_STAT 填充需要的字段
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct IpcPermCompat {
+    key: u32,
+    uid: u32,
+    gid: u32,
+    cuid: u32,
+    cgid: u32,
+    mode: u16,
+    __pad1: u16,
+    __seq: u16,
+    __pad2: u16,
+    __unused1: u64,
+    __unused2: u64,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
+struct SemidDsCompat {
+    sem_perm: IpcPermCompat,
+    sem_otime: i64,
+    __glibc_reserved1: i64,
+    sem_ctime: i64,
+    __glibc_reserved2: i64,
+    sem_nsems: u64,
+    __glibc_reserved3: i64,
+    __glibc_reserved4: i64,
+}
+
 // 简单的信号量实现
 #[derive(Debug, Clone)]
 pub struct Semaphore {
@@ -198,13 +228,18 @@ impl UserTaskContainer {
             key
         };
         
-        if let Some(_sem) = sems.get(&actual_key) {
-            // 信号量已存在
+        if let Some(sem_arc) = sems.get(&actual_key) {
+            // 信号量已存在：如果调用者请求的 nsems 大于现有值则返回 EINVAL
+            if nsems > 0 && nsems > sem_arc.lock().nsems {
+                return Err(Errno::EINVAL);
+            }
             return Ok(actual_key);
         }
         
         // 检查是否需要创建新信号量 (IPC_CREAT = 01000)
         if semflg & 0o1000 != 0 {
+            // LTP 期望：nsems 必须 >0
+            if nsems == 0 { return Err(Errno::EINVAL); }
             let sem = Arc::new(Mutex::new(Semaphore::new(actual_key, nsems)));
             sems.insert(actual_key, sem);
             Ok(actual_key)
@@ -235,6 +270,20 @@ impl UserTaskContainer {
                     } else {
                         Err(Errno::EINVAL)
                     }
+                }
+                2 => { // IPC_STAT
+                    let buf: UserRef<SemidDsCompat> = (arg as usize).into();
+                    if !buf.is_valid() { return Err(Errno::EFAULT); }
+                    let mut ds = SemidDsCompat::default();
+                    // 填充 perm 字段：cuid/cgid/uid/gid 设为 0（root），mode 清零
+                    ds.sem_perm.cuid = 0;
+                    ds.sem_perm.cgid = 0;
+                    ds.sem_perm.uid = 0;
+                    ds.sem_perm.gid = 0;
+                    // 设置信号量个数
+                    ds.sem_nsems = sem.nsems as u64;
+                    *buf.get_mut() = ds;
+                    Ok(0)
                 }
                 0 => { // IPC_RMID - 删除信号量
                     drop(sem);

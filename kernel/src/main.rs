@@ -28,6 +28,7 @@ mod logging;
 mod consts;
 mod panic;
 mod socket;
+mod netlink;
 mod syscall;
 mod tasks;
 mod user;

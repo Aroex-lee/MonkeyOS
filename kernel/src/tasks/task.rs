@@ -16,7 +16,7 @@ use crate::{
     },
 };
 use alloc::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
     sync::{Arc, Weak},
     vec::Vec,
 };
@@ -39,6 +39,9 @@ pub struct ProcessControlBlock {
     pub memset: MemSet,
     pub fd_table: FileTable,
     pub curr_dir: Arc<File>,
+    pub chroot_root: Option<Arc<File>>, // per-process chroot root
+    pub keys: BTreeMap<alloc::string::String, (usize, alloc::vec::Vec<u8>)>, // "type:desc" -> (serial, payload)
+    pub next_key_serial: usize,
     pub heap: usize,
     pub entry: usize,
     pub children: Vec<Arc<UserTask>>,
@@ -53,6 +56,20 @@ pub struct ProcessControlBlock {
     pub exit_signal: Option<usize>, // 如果进程被信号杀死，记录信号号
     pub core_dumped: bool, // 如果进程产生了core dump
     pub umask: usize,
+	pub personality: usize,
+    pub child_subreaper: u8, // prctl(PR_SET_CHILD_SUBREAPER)
+    pub named_fifos: BTreeSet<alloc::string::String>,
+    // Credentials (minimal): real/effective/saved UIDs
+    pub real_uid: u32,
+    pub effective_uid: u32,
+    pub saved_uid: u32,
+    // Credentials (minimal): real/effective/saved GIDs
+    pub real_gid: u32,
+    pub effective_gid: u32,
+    pub saved_gid: u32,
+    // 命名空间相关
+    pub ns_uts_id: usize,  // UTS 命名空间 ID
+    pub ns_ipc_id: usize,  // IPC 命名空间 ID
 }
 
 pub struct ThreadControlBlock {
@@ -66,6 +83,18 @@ pub struct ThreadControlBlock {
     pub thread_exit_code: Option<u32>,
     pub robust_list_head: usize,    // 添加 robust list 头指针
     pub robust_list_len: usize,     // 添加 robust list 长度
+    pub parent_death_signal: u8,    // prctl(PR_SET_PDEATHSIG)
+    pub comm: [u8; 16],             // 线程名（task->comm 风格，固定16字节，末尾保证'\0'）
+    pub timer_slack_ns: u64,        // prctl(PR_SET/GET_TIMERSLACK)
+    pub seccomp_mode: u8,           // 0: none, 1: strict, 2: filter(unsupported)
+    pub sched_policy: usize,        // 调度策略（SCHED_*）
+    pub sched_priority: i32,        // 调度优先级（对于 FIFO/RR 为 1..99，其余为0）
+    pub nice: i32,                  // 普通调度 nice 值（-20..19，默认 0）
+    // ptrace 状态
+    pub ptraced: bool,
+    pub ptrace_tracer_pid: usize,
+    pub ptrace_stopped: bool,
+    pub ptrace_stop_sig: u8,
 }
 
 #[allow(dead_code)]
@@ -100,10 +129,18 @@ impl UserTask {
             memset,
             fd_table: FileTable::new(),
             curr_dir,
+            chroot_root: None,
+            keys: BTreeMap::new(),
+            next_key_serial: 1,
             heap: 0,
             children: Vec::new(),
             entry: 0,
-            tms: Default::default(),
+            tms: TMS {
+                utime: 1,    // 初始用户时间
+                stime: 1,    // 初始系统时间
+                cutime: 0,   // 初始子进程用户时间
+                cstime: 0,   // 初始子进程系统时间
+            },
             rlimits: rlimits_new(),
             sigaction: [SigAction::new(); 65],
             futex_table: Arc::new(Mutex::new(BTreeMap::new())),
@@ -114,6 +151,17 @@ impl UserTask {
             core_dumped: false,
             threads: Vec::new(),
             umask: 0o022, // 默认umask值
+			personality: 0, // 默认 PER_LINUX
+            child_subreaper: 0,
+            named_fifos: BTreeSet::new(),
+            real_uid: 0,
+            effective_uid: 0,
+            saved_uid: 0,
+            real_gid: 0,
+            effective_gid: 0,
+            saved_gid: 0,
+            ns_uts_id: 0,  // 默认 UTS 命名空间
+            ns_ipc_id: 0,  // 默认 IPC 命名空间
         };
 
         let tcb = RwLock::new(ThreadControlBlock {
@@ -127,6 +175,17 @@ impl UserTask {
             thread_exit_code: Option::None,
             robust_list_head: 0,            // 初始化为 0
             robust_list_len: 0,             // 初始化为 0
+            parent_death_signal: 0,
+            comm: [0; 16],
+            timer_slack_ns: 0,
+            seccomp_mode: 0,
+            sched_policy: 0, // SCHED_OTHER
+            sched_priority: 0,
+            nice: 0,
+            ptraced: false,
+            ptrace_tracer_pid: 0,
+            ptrace_stopped: false,
+            ptrace_stop_sig: 0,
         });
 
         let task = Arc::new(Self {
@@ -595,6 +654,25 @@ impl UserTask {
             }
         }
         
+        // 父进程死亡信号：在清理前通知所有子进程
+        {
+            let children = self.pcb.lock().children.clone();
+            for child in children.into_iter() {
+                let sig = child.tcb.read().parent_death_signal;
+                if sig != 0 {
+                    child
+                        .tcb
+                        .write()
+                        .signal
+                        .add_signal(SignalFlags::from_num(sig as _));
+                    info!(
+                        "Delivering pdeathsig={} to child {} due to parent {} exit-by-signal",
+                        sig, child.task_id, self.task_id
+                    );
+                }
+            }
+        }
+
         // 执行正常的退出清理
         self.exit(0);
     }
@@ -611,11 +689,22 @@ impl UserTask {
         new_pcb.fd_table.0 = pcb.fd_table.0.clone();
         new_pcb.heap = pcb.heap;
         new_pcb.curr_dir = pcb.curr_dir.clone();
+        new_pcb.chroot_root = pcb.chroot_root.clone();
         new_pcb.shms = pcb.shms.clone();
+        
+        // 继承TMS时间信息
+        new_pcb.tms = pcb.tms;
+        
         pcb.children.push(new_task.clone());
         drop(new_pcb);
 
         new_tcb_writer.cx = self.tcb.read().cx.clone();
+        // 继承 pdeathsig、comm、seccomp；timerslack 在进程 fork 中应重置为默认0
+        let parent_tcb_ro = self.tcb.read();
+        new_tcb_writer.parent_death_signal = parent_tcb_ro.parent_death_signal;
+        new_tcb_writer.timer_slack_ns = 0;
+        new_tcb_writer.comm = parent_tcb_ro.comm;
+        new_tcb_writer.seccomp_mode = parent_tcb_ro.seccomp_mode;
         new_tcb_writer.cx[TrapFrameArgs::RET] = 0;
         drop(new_tcb_writer);
 
@@ -709,6 +798,17 @@ impl UserTask {
             thread_exit_code: Option::None,
             robust_list_head: 0,            // 新线程不继承父线程的 robust list
             robust_list_len: 0,             // 新线程不继承父线程的 robust list
+            parent_death_signal: parent_tcb.parent_death_signal,
+            comm: parent_tcb.comm,
+            timer_slack_ns: parent_tcb.timer_slack_ns,
+            seccomp_mode: parent_tcb.seccomp_mode,
+            sched_policy: parent_tcb.sched_policy,
+            sched_priority: parent_tcb.sched_priority,
+            nice: parent_tcb.nice,
+            ptraced: parent_tcb.ptraced,
+            ptrace_tracer_pid: parent_tcb.ptrace_tracer_pid,
+            ptrace_stopped: false,
+            ptrace_stop_sig: 0,
         });
 
         tcb.write().cx[TrapFrameArgs::RET] = 0;
@@ -826,12 +926,30 @@ impl UserTask {
 
     pub fn fd_open(&self, fd: isize, filename: &str, flags: OpenFlags) -> VfsResult<File> {
         let path = self.fd_resolve(fd, filename)?;
+        // 当 filename 为相对路径时，若 dirfd 非目录则返回 ENOTDIR（匹配 readlinkat/statat 行为）
+        if !filename.starts_with('/') && fd != AT_CWD {
+            if let Some(dir) = self.pcb.lock().fd_table.get(fd as usize).cloned().flatten() {
+                let mut st = vfscore::Stat::default();
+                if dir.inner.stat(&mut st).is_ok() {
+                    if st.mode != vfscore::StatMode::DIR {
+                        return Err(Errno::ENOTDIR);
+                    }
+                }
+            } else {
+                return Err(Errno::EBADF);
+            }
+        }
         File::open(path, flags)
     }
 
     #[inline]
     pub fn fd_resolve(&self, fd: isize, filename: &str) -> VfsResult<PathBuf> {
         if filename.starts_with("/") {
+            // honor chroot when present: treat absolute path as relative to chroot root
+            if let Some(root) = &self.pcb.lock().chroot_root {
+                let rel = filename.trim_start_matches('/');
+                return Ok(root.path_buf().join(rel));
+            }
             Ok(filename.into())
         } else {
             let parent = match fd {
@@ -949,7 +1067,7 @@ impl UserTask {
         }
         
         // 短暂等待
-        for _ in 0..50000 {
+        for _ in 0..1000 {
             core::hint::spin_loop();
         }
         
@@ -1032,6 +1150,25 @@ impl AsyncTask for UserTask {
 
         if should_cleanup_process {
             warn!("Thread exit triggering process cleanup for process_id={}", self.process_id);
+            // 在清理前，向所有子进程分发 pdeathsig
+            {
+                let children = self.pcb.lock().children.clone();
+                for child in children.into_iter() {
+                    let sig = child.tcb.read().parent_death_signal;
+                    if sig != 0 {
+                        child
+                            .tcb
+                            .write()
+                            .signal
+                            .add_signal(SignalFlags::from_num(sig as _));
+                        info!(
+                            "Delivering pdeathsig={} to child {} due to parent {} exit",
+                            sig, child.task_id, self.task_id
+                        );
+                    }
+                }
+            }
+
             let mut pcb = self.pcb.lock();
             pcb.memset.clear();
             pcb.fd_table.clear();

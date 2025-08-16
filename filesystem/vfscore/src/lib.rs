@@ -84,7 +84,7 @@ bitflags::bitflags! {
         const MAP_ANONYOMUS = 0x8;
     }
 
-    #[derive(Debug, Default, PartialEq)]
+    #[derive(Debug, Default, PartialEq, Copy, Clone)]
     pub struct StatMode: u32 {
         const NULL  = 0;
         /// Type
