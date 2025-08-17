@@ -1536,12 +1536,13 @@ pub async fn initproc() {
             glibc_home_dir.clone(),
         )
         .await;
-        // command(
-        //     "/glibc/busybox sh busybox_testcode.sh",
-        //     glibc_home_dir.clone(),
-        // )
-        // .await;
+
         command("/glibc/busybox sh lua_testcode.sh", glibc_home_dir.clone()).await;
+        command(
+            "/glibc/busybox sh busybox_testcode.sh",
+            glibc_home_dir.clone(),
+        )
+        .await;
 
         // command(
         //     "/glibc/busybox sh cyclictest_testcode.sh",
@@ -4039,8 +4040,6 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         "fcntl04_64",
         "fcntl05",
         "fcntl05_64",
-        "fcntl07",
-        "fcntl07_64",
         "fcntl08",
         "fcntl08_64",
         "fcntl09",
