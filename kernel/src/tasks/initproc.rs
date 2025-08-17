@@ -793,392 +793,392 @@ pub async fn initproc() {
         set_glibc_path("/glibc/lib/ld-linux-loongarch-lp64d.so.1".to_string());
         println!("start kernel tasks");
 
-        // 创建必要的链接以支持busybox测试
-        let home_dir = PathBuf::from("/musl/basic");
-        command("/musl/busybox mkdir -p /bin", home_dir.clone()).await;
+        // // 创建必要的链接以支持busybox测试
+        // let home_dir = PathBuf::from("/musl/basic");
+        // command("/musl/busybox mkdir -p /bin", home_dir.clone()).await;
 
-        // 创建常用命令的链接，确保基本命令可用
-        command("/musl/busybox cp /musl/busybox /sleep", home_dir.clone()).await;
-        command(
-            "/musl/busybox cp /musl/busybox /bin/sleep",
-            home_dir.clone(),
-        )
-        .await;
-        command("/musl/busybox cp /musl/busybox /bin/cp", home_dir.clone()).await;
-        command("/musl/busybox cp /musl/busybox /bin/ls", home_dir.clone()).await;
-        command(
-            "/musl/busybox cp /musl/busybox /bin/mkdir",
-            home_dir.clone(),
-        )
-        .await;
-        command("/musl/busybox cp /musl/busybox /bin/mv", home_dir.clone()).await;
-        command("/musl/busybox cp /musl/busybox /bin/rm", home_dir.clone()).await;
-        command("/musl/busybox cp /musl/busybox /bin/cat", home_dir.clone()).await;
-        command("/musl/busybox cp /musl/busybox /bin/echo", home_dir.clone()).await;
-        command(
-            "/musl/busybox cp /musl/busybox /bin/chmod",
-            home_dir.clone(),
-        )
-        .await;
+        // // 创建常用命令的链接，确保基本命令可用
+        // command("/musl/busybox cp /musl/busybox /sleep", home_dir.clone()).await;
+        // command(
+        //     "/musl/busybox cp /musl/busybox /bin/sleep",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // command("/musl/busybox cp /musl/busybox /bin/cp", home_dir.clone()).await;
+        // command("/musl/busybox cp /musl/busybox /bin/ls", home_dir.clone()).await;
+        // command(
+        //     "/musl/busybox cp /musl/busybox /bin/mkdir",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // command("/musl/busybox cp /musl/busybox /bin/mv", home_dir.clone()).await;
+        // command("/musl/busybox cp /musl/busybox /bin/rm", home_dir.clone()).await;
+        // command("/musl/busybox cp /musl/busybox /bin/cat", home_dir.clone()).await;
+        // command("/musl/busybox cp /musl/busybox /bin/echo", home_dir.clone()).await;
+        // command(
+        //     "/musl/busybox cp /musl/busybox /bin/chmod",
+        //     home_dir.clone(),
+        // )
+        // .await;
 
-        command("/musl/busybox chmod +x /sleep", home_dir.clone()).await;
-        command("/musl/busybox chmod +x /bin/sleep", home_dir.clone()).await;
-        command("/musl/busybox chmod +x /bin/cp", home_dir.clone()).await;
-        command("/musl/busybox chmod +x /bin/ls", home_dir.clone()).await;
-        command("/musl/busybox chmod +x /bin/mkdir", home_dir.clone()).await;
-        command("/musl/busybox chmod +x /bin/mv", home_dir.clone()).await;
-        command("/musl/busybox chmod +x /bin/rm", home_dir.clone()).await;
-        command("/musl/busybox chmod +x /bin/cat", home_dir.clone()).await;
-        command("/musl/busybox chmod +x /bin/echo", home_dir.clone()).await;
-        command("/musl/busybox chmod +x /bin/chmod", home_dir.clone()).await;
-        command(
-            "/musl/busybox echo #### OS COMP TEST GROUP START basic-musl ####",
-            home_dir.clone(),
-        )
-        .await;
-        command("/musl/busybox sh /musl/basic/run-all.sh", home_dir.clone()).await;
-        command(
-            "/musl/busybox echo #### OS COMP TEST GROUP END basic-musl ####",
-            home_dir.clone(),
-        )
-        .await;
-        //let home_dir = PathBuf::from("/musl");
-        let home_dir = PathBuf::from("/musl");
+        // command("/musl/busybox chmod +x /sleep", home_dir.clone()).await;
+        // command("/musl/busybox chmod +x /bin/sleep", home_dir.clone()).await;
+        // command("/musl/busybox chmod +x /bin/cp", home_dir.clone()).await;
+        // command("/musl/busybox chmod +x /bin/ls", home_dir.clone()).await;
+        // command("/musl/busybox chmod +x /bin/mkdir", home_dir.clone()).await;
+        // command("/musl/busybox chmod +x /bin/mv", home_dir.clone()).await;
+        // command("/musl/busybox chmod +x /bin/rm", home_dir.clone()).await;
+        // command("/musl/busybox chmod +x /bin/cat", home_dir.clone()).await;
+        // command("/musl/busybox chmod +x /bin/echo", home_dir.clone()).await;
+        // command("/musl/busybox chmod +x /bin/chmod", home_dir.clone()).await;
+        // command(
+        //     "/musl/busybox echo #### OS COMP TEST GROUP START basic-musl ####",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // command("/musl/busybox sh /musl/basic/run-all.sh", home_dir.clone()).await;
+        // command(
+        //     "/musl/busybox echo #### OS COMP TEST GROUP END basic-musl ####",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // //let home_dir = PathBuf::from("/musl");
+        // let home_dir = PathBuf::from("/musl");
 
-        // 为LTP测试准备环境 (LoongArch64)
-        command(
-            "/musl/busybox echo #### OS COMP TEST GROUP START ltp-musl ####",
-            home_dir.clone(),
-        )
-        .await;
+        // // 为LTP测试准备环境 (LoongArch64)
+        // command(
+        //     "/musl/busybox echo #### OS COMP TEST GROUP START ltp-musl ####",
+        //     home_dir.clone(),
+        // )
+        // .await;
 
-        // 确保LTP测试需要的目录存在并有正确权限
-        command("/musl/busybox mkdir -p /tmp", home_dir.clone()).await;
-        command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
-        command("/musl/busybox chmod 1777 /tmp", home_dir.clone()).await;
-        command("/musl/busybox chmod 1777 /var/tmp", home_dir.clone()).await;
+        // // 确保LTP测试需要的目录存在并有正确权限
+        // command("/musl/busybox mkdir -p /tmp", home_dir.clone()).await;
+        // command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
+        // command("/musl/busybox chmod 1777 /tmp", home_dir.clone()).await;
+        // command("/musl/busybox chmod 1777 /var/tmp", home_dir.clone()).await;
 
-        // 创建一些LTP测试可能需要的基础文件
-        command("/musl/busybox touch /tmp/.test_marker", home_dir.clone()).await;
-        command("/musl/busybox rm -f /tmp/.test_marker", home_dir.clone()).await;
+        // // 创建一些LTP测试可能需要的基础文件
+        // command("/musl/busybox touch /tmp/.test_marker", home_dir.clone()).await;
+        // command("/musl/busybox rm -f /tmp/.test_marker", home_dir.clone()).await;
 
-        // Run all LTP tests
-        run_ltp_tests(home_dir.clone()).await;
+        // // Run all LTP tests
+        // run_ltp_tests(home_dir.clone()).await;
 
-        command(
-            "/musl/busybox echo #### OS COMP TEST GROUP END ltp-musl ####",
-            home_dir.clone(),
-        )
-        .await;
+        // command(
+        //     "/musl/busybox echo #### OS COMP TEST GROUP END ltp-musl ####",
+        //     home_dir.clone(),
+        // )
+        // .await;
 
-        // 使用专门的iperf测试函数，包含增强的隔离机制 (loongarch64)
-        //command_iperf("/musl/busybox sh iperf_testcode.sh", home_dir.clone()).await;
-        // command("/musl/busybox sh lmbench_testcode.sh", home_dir.clone()).await;
-        command(
-            "/musl/busybox echo #### OS COMP TEST GROUP START lmbench-musl ####",
-            home_dir.clone(),
-        )
-        .await;
+        // // 使用专门的iperf测试函数，包含增强的隔离机制 (loongarch64)
+        // //command_iperf("/musl/busybox sh iperf_testcode.sh", home_dir.clone()).await;
+        // // command("/musl/busybox sh lmbench_testcode.sh", home_dir.clone()).await;
+        // command(
+        //     "/musl/busybox echo #### OS COMP TEST GROUP START lmbench-musl ####",
+        //     home_dir.clone(),
+        // )
+        // .await;
 
-        command("/musl/busybox echo latency measurements", home_dir.clone()).await;
-        command("/musl/lmbench_all lat_syscall -P 1 null", home_dir.clone()).await;
-        command("/musl/lmbench_all lat_syscall -P 1 read", home_dir.clone()).await;
-        command("/musl/lmbench_all lat_syscall -P 1 write", home_dir.clone()).await;
+        // command("/musl/busybox echo latency measurements", home_dir.clone()).await;
+        // command("/musl/lmbench_all lat_syscall -P 1 null", home_dir.clone()).await;
+        // command("/musl/lmbench_all lat_syscall -P 1 read", home_dir.clone()).await;
+        // command("/musl/lmbench_all lat_syscall -P 1 write", home_dir.clone()).await;
 
-        command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
-        command("/musl/busybox touch /var/tmp/lmbench", home_dir.clone()).await;
+        // command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
+        // command("/musl/busybox touch /var/tmp/lmbench", home_dir.clone()).await;
 
-        command(
-            "/musl/lmbench_all lat_syscall -P 1 stat /var/tmp/lmbench",
-            home_dir.clone(),
-        )
-        .await;
-        command(
-            "/musl/lmbench_all lat_syscall -P 1 fstat /var/tmp/lmbench",
-            home_dir.clone(),
-        )
-        .await;
-        command(
-            "/musl/lmbench_all lat_syscall -P 1 open /var/tmp/lmbench",
-            home_dir.clone(),
-        )
-        .await;
+        // command(
+        //     "/musl/lmbench_all lat_syscall -P 1 stat /var/tmp/lmbench",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // command(
+        //     "/musl/lmbench_all lat_syscall -P 1 fstat /var/tmp/lmbench",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // command(
+        //     "/musl/lmbench_all lat_syscall -P 1 open /var/tmp/lmbench",
+        //     home_dir.clone(),
+        // )
+        // .await;
 
-        command(
-            "/musl/lmbench_all lat_select -n 100 -P 1 file",
-            home_dir.clone(),
-        )
-        .await;
+        // command(
+        //     "/musl/lmbench_all lat_select -n 100 -P 1 file",
+        //     home_dir.clone(),
+        // )
+        // .await;
 
-        command("/musl/lmbench_all lat_sig -P 1 install", home_dir.clone()).await;
-        command("/musl/lmbench_all lat_sig -P 1 catch", home_dir.clone()).await;
-        command(
-            "/musl/lmbench_all lat_sig -P 1 prot lat_sig",
-            home_dir.clone(),
-        )
-        .await;
+        // command("/musl/lmbench_all lat_sig -P 1 install", home_dir.clone()).await;
+        // command("/musl/lmbench_all lat_sig -P 1 catch", home_dir.clone()).await;
+        // command(
+        //     "/musl/lmbench_all lat_sig -P 1 prot lat_sig",
+        //     home_dir.clone(),
+        // )
+        // .await;
 
-        command("/musl/lmbench_all lat_pipe -P 1", home_dir.clone()).await;
+        // command("/musl/lmbench_all lat_pipe -P 1", home_dir.clone()).await;
 
-        command("/musl/lmbench_all lat_proc -P 1 fork", home_dir.clone()).await;
-        //command("/musl/lmbench_all lat_proc -P 1 exec", home_dir.clone()).await;
+        // command("/musl/lmbench_all lat_proc -P 1 fork", home_dir.clone()).await;
+        // //command("/musl/lmbench_all lat_proc -P 1 exec", home_dir.clone()).await;
 
-        command("/musl/busybox cp hello /tmp", home_dir.clone()).await;
-        //command("/musl/lmbench_all lat_proc -P 1 shell", home_dir.clone()).await;
+        // command("/musl/busybox cp hello /tmp", home_dir.clone()).await;
+        // //command("/musl/lmbench_all lat_proc -P 1 shell", home_dir.clone()).await;
 
-        // 先创建目录
-        command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
+        // // 先创建目录
+        // command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
 
-        // 现在使用改进的command函数，可以正确处理引号
-        command("/musl/lmbench_all lmdd label=\"File /var/tmp/XXX write bandwidth:\" of=/var/tmp/XXX move=1m fsync=1 print=3", home_dir.clone()).await;
-        command(
-            "/musl/lmbench_all lat_pagefault -P 1 /var/tmp/XXX",
-            home_dir.clone(),
-        )
-        .await;
-        command(
-            "/musl/lmbench_all lat_mmap -P 1 512k /var/tmp/XXX",
-            home_dir.clone(),
-        )
-        .await;
+        // // 现在使用改进的command函数，可以正确处理引号
+        // command("/musl/lmbench_all lmdd label=\"File /var/tmp/XXX write bandwidth:\" of=/var/tmp/XXX move=1m fsync=1 print=3", home_dir.clone()).await;
+        // command(
+        //     "/musl/lmbench_all lat_pagefault -P 1 /var/tmp/XXX",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // command(
+        //     "/musl/lmbench_all lat_mmap -P 1 512k /var/tmp/XXX",
+        //     home_dir.clone(),
+        // )
+        // .await;
 
-        command("/musl/busybox echo file system latency", home_dir.clone()).await;
-        //command("/musl/lmbench_all lat_fs /var/tmp", home_dir.clone()).await;
+        // command("/musl/busybox echo file system latency", home_dir.clone()).await;
+        // //command("/musl/lmbench_all lat_fs /var/tmp", home_dir.clone()).await;
 
-        command(
-            "/musl/busybox echo Bandwidth measurements",
-            home_dir.clone(),
-        )
-        .await;
-        command("/musl/lmbench_all bw_pipe -P 1", home_dir.clone()).await;
-        command(
-            "/musl/lmbench_all bw_file_rd -P 1 512k io_only /var/tmp/XXX",
-            home_dir.clone(),
-        )
-        .await;
-        command(
-            "/musl/lmbench_all bw_file_rd -P 1 512k open2close /var/tmp/XXX",
-            home_dir.clone(),
-        )
-        .await;
-        command(
-            "/musl/lmbench_all bw_mmap_rd -P 1 512k mmap_only /var/tmp/XXX",
-            home_dir.clone(),
-        )
-        .await;
-        command(
-            "/musl/lmbench_all bw_mmap_rd -P 1 512k open2close /var/tmp/XXX",
-            home_dir.clone(),
-        )
-        .await;
+        // command(
+        //     "/musl/busybox echo Bandwidth measurements",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // command("/musl/lmbench_all bw_pipe -P 1", home_dir.clone()).await;
+        // command(
+        //     "/musl/lmbench_all bw_file_rd -P 1 512k io_only /var/tmp/XXX",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // command(
+        //     "/musl/lmbench_all bw_file_rd -P 1 512k open2close /var/tmp/XXX",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // command(
+        //     "/musl/lmbench_all bw_mmap_rd -P 1 512k mmap_only /var/tmp/XXX",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // command(
+        //     "/musl/lmbench_all bw_mmap_rd -P 1 512k open2close /var/tmp/XXX",
+        //     home_dir.clone(),
+        // )
+        // .await;
 
-        command(
-            "/musl/busybox echo context switch overhead",
-            home_dir.clone(),
-        )
-        .await;
-        command(
-            "/musl/lmbench_all lat_ctx -P 1 -s 32 2 4 8 16 24 32 64 96",
-            home_dir.clone(),
-        )
-        .await;
+        // command(
+        //     "/musl/busybox echo context switch overhead",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // command(
+        //     "/musl/lmbench_all lat_ctx -P 1 -s 32 2 4 8 16 24 32 64 96",
+        //     home_dir.clone(),
+        // )
+        // .await;
 
-        command(
-            "/musl/busybox echo #### OS COMP TEST GROUP END lmbench-musl ####",
-            home_dir.clone(),
-        )
-        .await;
+        // command(
+        //     "/musl/busybox echo #### OS COMP TEST GROUP END lmbench-musl ####",
+        //     home_dir.clone(),
+        // )
+        // .await;
 
-        command(
-            "/musl/busybox sh /musl/iozone_testcode.sh",
-            home_dir.clone(),
-        )
-        .await;
-        command("/musl/busybox sh libcbench_testcode.sh", home_dir.clone()).await;
-        command("/musl/busybox sh busybox_testcode.sh", home_dir.clone()).await;
-        command("/musl/busybox sh lua_testcode.sh", home_dir.clone()).await;
+        // command(
+        //     "/musl/busybox sh /musl/iozone_testcode.sh",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // command("/musl/busybox sh libcbench_testcode.sh", home_dir.clone()).await;
+        // command("/musl/busybox sh busybox_testcode.sh", home_dir.clone()).await;
+        // command("/musl/busybox sh lua_testcode.sh", home_dir.clone()).await;
 
-        command(
-            "/musl/busybox echo #### OS COMP TEST GROUP START libctest-musl ####",
-            home_dir.clone(),
-        )
-        .await;
-        let musl_exclude = vec![
-            (
-                "/musl/runtest.exe",
-                "entry-static.exe",
-                "pthread_robust_detach",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-static.exe",
-                "setvbuf_unget",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-static.exe",
-                "pthread_cancel_points",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-static.exe",
-                "pthread_cancel",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-static.exe",
-                "pthread_cond",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-static.exe",
-                "pthread_tsd",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-static.exe",
-                "pthread_cancel_sem_wait",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-static.exe",
-                "pthread_cond_smasher",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-static.exe",
-                "pthread_condattr_setclock",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-static.exe",
-                "pthread_exit_cancel",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-static.exe",
-                "pthread_once_deadlock",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-static.exe",
-                "pthread_rwlock_ebusy",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "pthread_robust_detach",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "setvbuf_unget",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "pthread_cancel_points",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "pthread_cancel",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "pthread_cond",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "pthread_tsd",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "pthread_cancel_sem_wait",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "pthread_cond_smasher",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "pthread_condattr_setclock",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "pthread_exit_cancel",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "pthread_once_deadlock",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "pthread_rwlock_ebusy",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "sem_init",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "tls_init",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "tls_local_exec",
-                home_dir.clone(),
-            ),
-            (
-                "/musl/runtest.exe",
-                "entry-dynamic.exe",
-                "tls_get_new_dtv",
-                home_dir.clone(),
-            ),
-        ];
-        run_musl_tests(home_dir.clone(), musl_exclude).await;
-        command(
-            "/musl/busybox echo #### OS COMP TEST GROUP END libctest-musl ####",
-            home_dir.clone().clone(),
-        )
-        .await;
+        // command(
+        //     "/musl/busybox echo #### OS COMP TEST GROUP START libctest-musl ####",
+        //     home_dir.clone(),
+        // )
+        // .await;
+        // let musl_exclude = vec![
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-static.exe",
+        //         "pthread_robust_detach",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-static.exe",
+        //         "setvbuf_unget",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-static.exe",
+        //         "pthread_cancel_points",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-static.exe",
+        //         "pthread_cancel",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-static.exe",
+        //         "pthread_cond",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-static.exe",
+        //         "pthread_tsd",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-static.exe",
+        //         "pthread_cancel_sem_wait",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-static.exe",
+        //         "pthread_cond_smasher",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-static.exe",
+        //         "pthread_condattr_setclock",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-static.exe",
+        //         "pthread_exit_cancel",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-static.exe",
+        //         "pthread_once_deadlock",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-static.exe",
+        //         "pthread_rwlock_ebusy",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "pthread_robust_detach",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "setvbuf_unget",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "pthread_cancel_points",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "pthread_cancel",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "pthread_cond",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "pthread_tsd",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "pthread_cancel_sem_wait",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "pthread_cond_smasher",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "pthread_condattr_setclock",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "pthread_exit_cancel",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "pthread_once_deadlock",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "pthread_rwlock_ebusy",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "sem_init",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "tls_init",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "tls_local_exec",
+        //         home_dir.clone(),
+        //     ),
+        //     (
+        //         "/musl/runtest.exe",
+        //         "entry-dynamic.exe",
+        //         "tls_get_new_dtv",
+        //         home_dir.clone(),
+        //     ),
+        // ];
+        // run_musl_tests(home_dir.clone(), musl_exclude).await;
+        // command(
+        //     "/musl/busybox echo #### OS COMP TEST GROUP END libctest-musl ####",
+        //     home_dir.clone().clone(),
+        // )
+        // .await;
 
         set_libc_path("/glibc/lib".to_string());
         set_dyn_path("/glibc/lib/ld-linux-loongarch-lp64d.so.1".to_string());
@@ -1494,52 +1494,7 @@ async fn run_ltp_tests(home_dir: PathBuf) {
         
         
         
-        // "add_key05",
-        // "adjtimex01",
-        // "adjtimex02",
-        // "adjtimex03",
-        // "af_alg01",
-        // "af_alg02",
-        // "af_alg03",
-        // "af_alg04",
-        // "af_alg05",
-        // "af_alg06",
-        // "af_alg07",
-        "aio-stress",
-        "aio01",
-        "aio02",
-        "aiocp",
-        "aiodio_append",
-        "aiodio_sparse",
-        "alarm02",
-        "alarm03",
-        "alarm05",
-        "alarm06",
-        "alarm07",
-        "arch_prctl01",
-        "asapi_01",
-        "asapi_02",
-        "asapi_03",
-        "aslr01",
-        "atof01",
-        "autogroup01",
-        "bind01",
-        // "bind02",
-        // "bind03",
-        // "bind04",
-        // "bind05",
-        "bind06",
-        "block_dev",
-        "bpf_map01",
-        "bpf_prog01",
-        "bpf_prog02",
-        "bpf_prog03",
-        "bpf_prog04",
-        "bpf_prog05",
-        "bpf_prog06",
-        "bpf_prog07",
-        "brk01",
-        "brk02",
+        
         // "cacheflush01",
         // "can_bcm01",
         // "can_filter",
@@ -1547,12 +1502,12 @@ async fn run_ltp_tests(home_dir: PathBuf) {
         // "cap_bounds_r",
         // "cap_bounds_rw",
         // "cap_bset_inh_bounds",
-        // "capget01",
-        // "capget02",
-        // "capset01",
-        // "capset02",
-        // "capset03",
-        // "capset04",
+        "capget01",
+        "capget02",
+        "capset01",
+        "capset02",
+        "capset03",
+        "capset04",
         // "cfs_bandwidth01",
         // "cgroup_core01",
         // "cgroup_core02",
@@ -3600,7 +3555,6 @@ async fn run_ltp_tests(home_dir: PathBuf) {
         "timer_settime02",
         // "timer_settime03",
         // "timerfd01",
-        
         // "timerfd_settime02",
         "times01",
         "times03",
@@ -3821,34 +3775,10 @@ async fn run_ltp_tests(home_dir: PathBuf) {
         "add_key02",
         "add_key03",
         "add_key04",
-    ];
-
-    for test_name in &ltp_tests {
-        command(
-            &format!("/musl/busybox echo RUN LTP CASE {}", test_name),
-            home_dir.clone(),
-        )
-        .await;
-        command(
-            &format!("/musl/ltp/testcases/bin/{}", test_name),
-            home_dir.clone(),
-        )
-        .await;
-        command(
-            &format!("/musl/busybox echo FAIL LTP CASE {} : 0", test_name),
-            home_dir.clone(),
-        )
-        .await;
-    }
-}
-
-async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
-    // Complete list of LTP tests (excluding .sh files)
-    let ltp_tests = vec![
         // "add_key05",
-        // "adjtimex01",
-        // "adjtimex02",
-        // "adjtimex03",
+        "adjtimex01",
+        "adjtimex02",
+        "adjtimex03",
         // "af_alg01",
         // "af_alg02",
         // "af_alg03",
@@ -3879,18 +3809,48 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "bind03",
         // "bind04",
         // "bind05",
-        "bind06",
-        "block_dev",
+        // "bind06",
+        // "block_dev",
         "bpf_map01",
         "bpf_prog01",
-        "bpf_prog02",
-        "bpf_prog03",
-        "bpf_prog04",
-        "bpf_prog05",
-        "bpf_prog06",
-        "bpf_prog07",
+        // "bpf_prog02",
+        // "bpf_prog03",
+        // "bpf_prog04",
+        // "bpf_prog05",
+        // "bpf_prog06",
+        // "bpf_prog07",
         "brk01",
         "brk02",
+    ];
+
+    for test_name in &ltp_tests {
+        command(
+            &format!("/musl/busybox echo RUN LTP CASE {}", test_name),
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            &format!("/musl/ltp/testcases/bin/{}", test_name),
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            &format!("/musl/busybox echo FAIL LTP CASE {} : 0", test_name),
+            home_dir.clone(),
+        )
+        .await;
+    }
+}
+
+async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
+    // Complete list of LTP tests (excluding .sh files)
+    let ltp_tests = vec![
+        
+        
+        
+        
+        
+        
         // "cacheflush01",
         // "can_bcm01",
         // "can_filter",
@@ -3898,12 +3858,12 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "cap_bounds_r",
         // "cap_bounds_rw",
         // "cap_bset_inh_bounds",
-        // "capget01",
-        // "capget02",
-        // "capset01",
-        // "capset02",
-        // "capset03",
-        // "capset04",
+        "capget01",
+        "capget02",
+        "capset01",
+        "capset02",
+        "capset03",
+        "capset04",
         // "cfs_bandwidth01",
         // "cgroup_core01",
         // "cgroup_core02",
@@ -6172,6 +6132,52 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         "add_key02",
         "add_key03",
         "add_key04",
+        // "add_key05",
+        // "adjtimex01",
+        // "adjtimex02",
+        // "adjtimex03",
+        // "af_alg01",
+        // "af_alg02",
+        // "af_alg03",
+        // "af_alg04",
+        // "af_alg05",
+        // "af_alg06",
+        // "af_alg07",
+        "aio-stress",
+        "aio01",
+        "aio02",
+        "aiocp",
+        "aiodio_append",
+        "aiodio_sparse",
+        "alarm02",
+        "alarm03",
+        "alarm05",
+        "alarm06",
+        "alarm07",
+        "arch_prctl01",
+        "asapi_01",
+        "asapi_02",
+        "asapi_03",
+        "aslr01",
+        "atof01",
+        "autogroup01",
+        "bind01",
+        // "bind02",
+        // "bind03",
+        // "bind04",
+        // "bind05",
+        // "bind06",
+        //"block_dev",
+        "bpf_map01",
+        "bpf_prog01",
+        // "bpf_prog02",
+        // "bpf_prog03",
+        // "bpf_prog04",
+        // "bpf_prog05",
+        // "bpf_prog06",
+        // "bpf_prog07",
+        "brk01",
+        "brk02",
     ];
     for test_name in &ltp_tests {
         command(

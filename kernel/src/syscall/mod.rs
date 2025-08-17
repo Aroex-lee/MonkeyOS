@@ -905,6 +905,15 @@ impl UserTaskContainer {
                 self.sys_membarrier(args[0] as _, args[1] as _, args[2] as _)
                                           .await
               }
+            Sysno::bpf => {
+                self.sys_bpf(args[0] as _, args[1].into(), args[2] as _).await
+            }
+            Sysno::capget => {
+                self.sys_capget(args[0].into(), args[1].into()).await
+            }
+            Sysno::capset => {
+                self.sys_capset(args[0].into(), args[1].into()).await
+            }
             _ => {
                 warn!("unsupported syscall: {}", call_id);
                 Err(Errno::EPERM)
