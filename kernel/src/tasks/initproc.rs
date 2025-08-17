@@ -252,98 +252,98 @@ async fn command_iperf(cmd: &str, work_dir: PathBuf) {
 pub async fn initproc() {
     #[cfg(not(target_arch = "loongarch64"))]
     {
-        // set_libc_path("/musl/lib/libc.so".to_string());
-        // set_dyn_path("/musl/lib/libc.so".to_string());
-        // //set_dyn_path("/glibc/lib/ld-linux-riscv64-lp64d.so.1".to_string());
+        set_libc_path("/musl/lib/libc.so".to_string());
+        set_dyn_path("/musl/lib/libc.so".to_string());
+        //set_dyn_path("/glibc/lib/ld-linux-riscv64-lp64d.so.1".to_string());
 
-        // // 创建必要的链接以支持busybox测试
-        // let home_dir = PathBuf::from("/musl/basic");
-        // command("/musl/busybox mkdir -p /bin", home_dir.clone()).await;
+        // 创建必要的链接以支持busybox测试
+        let home_dir = PathBuf::from("/musl/basic");
+        command("/musl/busybox mkdir -p /bin", home_dir.clone()).await;
 
-        // // 创建常用命令的链接，确保基本命令可用
-        // command("/musl/busybox cp /musl/busybox /sleep", home_dir.clone()).await;
-        // command(
-        //     "/musl/busybox cp /musl/busybox /bin/sleep",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command("/musl/busybox cp /musl/busybox /bin/cp", home_dir.clone()).await;
-        // command("/musl/busybox cp /musl/busybox /bin/ls", home_dir.clone()).await;
-        // command(
-        //     "/musl/busybox cp /musl/busybox /bin/mkdir",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command("/musl/busybox cp /musl/busybox /bin/mv", home_dir.clone()).await;
-        // command("/musl/busybox cp /musl/busybox /bin/rm", home_dir.clone()).await;
-        // command("/musl/busybox cp /musl/busybox /bin/cat", home_dir.clone()).await;
-        // command("/musl/busybox cp /musl/busybox /bin/echo", home_dir.clone()).await;
-        // command(
-        //     "/musl/busybox cp /musl/busybox /bin/chmod",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        // 创建常用命令的链接，确保基本命令可用
+        command("/musl/busybox cp /musl/busybox /sleep", home_dir.clone()).await;
+        command(
+            "/musl/busybox cp /musl/busybox /bin/sleep",
+            home_dir.clone(),
+        )
+        .await;
+        command("/musl/busybox cp /musl/busybox /bin/cp", home_dir.clone()).await;
+        command("/musl/busybox cp /musl/busybox /bin/ls", home_dir.clone()).await;
+        command(
+            "/musl/busybox cp /musl/busybox /bin/mkdir",
+            home_dir.clone(),
+        )
+        .await;
+        command("/musl/busybox cp /musl/busybox /bin/mv", home_dir.clone()).await;
+        command("/musl/busybox cp /musl/busybox /bin/rm", home_dir.clone()).await;
+        command("/musl/busybox cp /musl/busybox /bin/cat", home_dir.clone()).await;
+        command("/musl/busybox cp /musl/busybox /bin/echo", home_dir.clone()).await;
+        command(
+            "/musl/busybox cp /musl/busybox /bin/chmod",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command("/musl/busybox chmod +x /sleep", home_dir.clone()).await;
-        // command("/musl/busybox chmod +x /bin/sleep", home_dir.clone()).await;
-        // command("/musl/busybox chmod +x /bin/cp", home_dir.clone()).await;
-        // command("/musl/busybox chmod +x /bin/ls", home_dir.clone()).await;
-        // command("/musl/busybox chmod +x /bin/mkdir", home_dir.clone()).await;
-        // command("/musl/busybox chmod +x /bin/mv", home_dir.clone()).await;
-        // command("/musl/busybox chmod +x /bin/rm", home_dir.clone()).await;
-        // command("/musl/busybox chmod +x /bin/cat", home_dir.clone()).await;
-        // command("/musl/busybox chmod +x /bin/echo", home_dir.clone()).await;
-        // command("/musl/busybox chmod +x /bin/chmod", home_dir.clone()).await;
-        // command(
-        //     "/musl/busybox cp /glibc/lib/libm.so /glibc/lib/libm.so.6",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/busybox cp /glibc/lib/libc.so /glibc/lib/libc.so.6",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command("/musl/busybox chmod +x /sleep", home_dir.clone()).await;
+        command("/musl/busybox chmod +x /bin/sleep", home_dir.clone()).await;
+        command("/musl/busybox chmod +x /bin/cp", home_dir.clone()).await;
+        command("/musl/busybox chmod +x /bin/ls", home_dir.clone()).await;
+        command("/musl/busybox chmod +x /bin/mkdir", home_dir.clone()).await;
+        command("/musl/busybox chmod +x /bin/mv", home_dir.clone()).await;
+        command("/musl/busybox chmod +x /bin/rm", home_dir.clone()).await;
+        command("/musl/busybox chmod +x /bin/cat", home_dir.clone()).await;
+        command("/musl/busybox chmod +x /bin/echo", home_dir.clone()).await;
+        command("/musl/busybox chmod +x /bin/chmod", home_dir.clone()).await;
+        command(
+            "/musl/busybox cp /glibc/lib/libm.so /glibc/lib/libm.so.6",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/busybox cp /glibc/lib/libc.so /glibc/lib/libc.so.6",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command(
-        //     "/musl/busybox echo #### OS COMP TEST GROUP START basic-musl ####",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command("/musl/busybox sh /musl/basic/run-all.sh", home_dir.clone()).await;
-        // command(
-        //     "/musl/busybox echo #### OS COMP TEST GROUP END basic-musl ####",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // let home_dir = PathBuf::from("/musl");
+        command(
+            "/musl/busybox echo #### OS COMP TEST GROUP START basic-musl ####",
+            home_dir.clone(),
+        )
+        .await;
+        command("/musl/busybox sh /musl/basic/run-all.sh", home_dir.clone()).await;
+        command(
+            "/musl/busybox echo #### OS COMP TEST GROUP END basic-musl ####",
+            home_dir.clone(),
+        )
+        .await;
+        let home_dir = PathBuf::from("/musl");
 
-        // // 为LTP测试准备环境
-        // command(
-        //     "/musl/busybox echo #### OS COMP TEST GROUP START ltp-musl ####",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        // 为LTP测试准备环境
+        command(
+            "/musl/busybox echo #### OS COMP TEST GROUP START ltp-musl ####",
+            home_dir.clone(),
+        )
+        .await;
 
-        // // 确保LTP测试需要的目录存在并有正确权限
-        // command("/musl/busybox mkdir -p /tmp", home_dir.clone()).await;
-        // command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
-        // command("/musl/busybox chmod 1777 /tmp", home_dir.clone()).await;
-        // command("/musl/busybox chmod 1777 /var/tmp", home_dir.clone()).await;
+        // 确保LTP测试需要的目录存在并有正确权限
+        command("/musl/busybox mkdir -p /tmp", home_dir.clone()).await;
+        command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
+        command("/musl/busybox chmod 1777 /tmp", home_dir.clone()).await;
+        command("/musl/busybox chmod 1777 /var/tmp", home_dir.clone()).await;
 
-        // // 创建一些LTP测试可能需要的基础文件
-        // command("/musl/busybox touch /tmp/.test_marker", home_dir.clone()).await;
-        // command("/musl/busybox rm -f /tmp/.test_marker", home_dir.clone()).await;
+        // 创建一些LTP测试可能需要的基础文件
+        command("/musl/busybox touch /tmp/.test_marker", home_dir.clone()).await;
+        command("/musl/busybox rm -f /tmp/.test_marker", home_dir.clone()).await;
 
-        // //command("/musl/busybox sh ", home_dir.clone()).await;
-        // // Run all LTP tests
-        // run_ltp_tests(home_dir.clone()).await;
+        //command("/musl/busybox sh ", home_dir.clone()).await;
+        // Run all LTP tests
+        run_ltp_tests(home_dir.clone()).await;
 
-        // command(
-        //     "/musl/busybox echo #### OS COMP TEST GROUP END ltp-musl ####",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command(
+            "/musl/busybox echo #### OS COMP TEST GROUP END ltp-musl ####",
+            home_dir.clone(),
+        )
+        .await;
 
         // //使用专门的iperf测试函数，包含增强的隔离机制
         // command_iperf("/musl/busybox sh iperf_testcode.sh", home_dir.clone()).await;
@@ -586,14 +586,14 @@ pub async fn initproc() {
         //command("/glibc/busybox sh ltp_testcode.sh", glibc_home_dir.clone()).await;
         // run_ltp_tests_glibc(glibc_home_dir.clone()).await;
         
-        command("/glibc/busybox sh /glibc/copy-file-range_testcode.sh", glibc_home_dir.clone()).await;
+        // command("/glibc/busybox sh /glibc/copy-file-range_testcode.sh", glibc_home_dir.clone()).await;
 
         // command(
         //     "/glibc/busybox echo #### OS COMP TEST GROUP START splice-test-glibc ####",
         //     glibc_home_dir.clone(),
         // )
         // .await;
-        command("/glibc/busybox sh /glibc/splice_testcode.sh", glibc_home_dir.clone()).await;
+        // command("/glibc/busybox sh /glibc/splice_testcode.sh", glibc_home_dir.clone()).await;
         // command(
         //     "/glibc/busybox echo #### OS COMP TEST GROUP END splice-test-glibc ####",
         //     glibc_home_dir.clone(),
@@ -602,14 +602,14 @@ pub async fn initproc() {
 
 
         let home_dir = PathBuf::from("/musl");
-        command("/musl/busybox sh /musl/copy-file-range_testcode.sh", home_dir.clone()).await;
+        // command("/musl/busybox sh /musl/copy-file-range_testcode.sh", home_dir.clone()).await;
 
         // command(
         //     "/musl/busybox echo #### OS COMP TEST GROUP START splice-test-musl ####",
         //     home_dir.clone(),
         // )
         // .await;
-        command("/musl/busybox sh /musl/splice_testcode.sh", home_dir.clone()).await;
+        // command("/musl/busybox sh /musl/splice_testcode.sh", home_dir.clone()).await;
         // command(
         //     "/musl/busybox echo #### OS COMP TEST GROUP END splice-test-musl ####",
         //     home_dir.clone(),

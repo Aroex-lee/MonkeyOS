@@ -89,21 +89,21 @@ impl Vf2SdCardDriver {
         vf2_driver.init();
         
         // 读取前三个块并16进制输出
-        error!("Reading first 3 blocks from SD card:");
-        for block_id in 0..3 {
-            let mut buf = [0u8; 512];
-            vf2_driver.read_block(block_id, &mut buf);
+        // error!("Reading first 3 blocks from SD card:");
+        // for block_id in 0..3 {
+        //     let mut buf = [0u8; 512];
+        //     vf2_driver.read_block(block_id, &mut buf);
             
-            error!("Block {}: ", block_id);
-            // 输出前64字节的16进制数据
-            for chunk in buf[..64].chunks(16) {
-                let hex_str = chunk.iter()
-                    .map(|b| alloc::format!("{:02x}", b))
-                    .collect::<alloc::vec::Vec<_>>()
-                    .join(" ");
-                error!("  {}", hex_str);
-            }
-        }
+        //     error!("Block {}: ", block_id);
+        //     // 输出前64字节的16进制数据
+        //     for chunk in buf[..64].chunks(16) {
+        //         let hex_str = chunk.iter()
+        //             .map(|b| alloc::format!("{:02x}", b))
+        //             .collect::<alloc::vec::Vec<_>>()
+        //             .join(" ");
+        //         error!("  {}", hex_str);
+        //     }
+        // }
         
         Self {
             inner: Mutex::new(vf2_driver),

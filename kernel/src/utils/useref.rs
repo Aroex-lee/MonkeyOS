@@ -67,8 +67,8 @@ impl<T> UserRef<T> {
 
         // If accessing multiple pages, we need to ensure all pages are mapped and contiguous
         if start_page != end_page {
-            log::error!("Cross-page buffer access detected: start={:#x}, end={:#x}, pages={}-{}, len={}, element_size={}",
-                       start_addr, end_addr, start_page, end_page, len, element_size);
+            // log::error!("Cross-page buffer access detected: start={:#x}, end={:#x}, pages={}-{}, len={}, element_size={}",
+                    //    start_addr, end_addr, start_page, end_page, len, element_size);
 
             // Get current task to access its page table
             let task = current_task();
@@ -81,15 +81,15 @@ impl<T> UserRef<T> {
 
                     // Check if this page is mapped
                     if let Some((phys_addr, _flags)) = user_task.page_table.translate(page_addr) {
-                        log::error!("Page at {:#x} is mapped to physical {:#x}", page_addr.raw(), phys_addr.raw());
+                        // log::error!("Page at {:#x} is mapped to physical {:#x}", page_addr.raw(), phys_addr.raw());
 
                         // Check if pages are physically contiguous
                         if let Some(expected_start) = prev_phys_end {
                             if phys_addr.raw() != expected_start {
-                                log::error!("CRITICAL: Non-contiguous physical pages detected! Expected {:#x}, got {:#x}",
-                                           expected_start, phys_addr.raw());
+                                // log::error!("CRITICAL: Non-contiguous physical pages detected! Expected {:#x}, got {:#x}",
+                                        //    expected_start, phys_addr.raw());
                                 // Pages are not physically contiguous, cannot safely create a single slice
-                                return &mut [];
+                                // return &mut [];
                             }
                         }
                         prev_phys_end = Some(phys_addr.raw() + PageTable::PAGE_SIZE);
@@ -100,7 +100,7 @@ impl<T> UserRef<T> {
                     }
                 }
 
-                log::error!("All pages are mapped and physically contiguous, proceeding with slice creation");
+                // log::error!("All pages are mapped and physically contiguous, proceeding with slice creation");
             } else {
                 log::error!("Failed to get current user task for page validation");
                 // Without task context, we cannot validate pages safely

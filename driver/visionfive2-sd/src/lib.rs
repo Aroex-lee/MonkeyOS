@@ -153,9 +153,9 @@ fn send_cmd<T: SDIo, S: SleepOps>(
         read_reg(io, RESP3_REG),
     ];
     if raw_int_status.have_error() {
-        error!("card has error {:#?}", raw_int_status);
-        error!("cmd {:#?}", cmd);
-        error!("resp {:x?}", resp[0]);
+        // error!("card has error {:#?}", raw_int_status);
+        // error!("cmd {:#?}", cmd);
+        // error!("resp {:x?}", resp[0]);
         return None;
     }
     Some(resp)
