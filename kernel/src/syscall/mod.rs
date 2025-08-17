@@ -46,6 +46,7 @@ impl UserTaskContainer {
             Sysno::dup => self.sys_dup(args[0]).await,
             Sysno::dup3 => self.sys_dup3(args[0], args[1]).await,
             Sysno::close => self.sys_close(args[0] as _).await,
+            Sysno::close_range => self.sys_close_range(args[0] as _, args[1] as _, args[2] as _).await,
             Sysno::mkdirat => {
                 self.sys_mkdir_at(args[0] as _, args[1].into(), args[2] as _)
                     .await
@@ -169,6 +170,7 @@ impl UserTaskContainer {
             Sysno::gettid => self.sys_gettid().await,
             Sysno::lseek => self.sys_lseek(args[0] as _, args[1] as _, args[2] as _),
             Sysno::clock_gettime => self.sys_clock_gettime(args[0] as _, args[1].into()).await,
+            Sysno::clock_settime => self.sys_clock_settime(args[0] as _, args[1].into()).await,
             Sysno::rt_sigtimedwait => {
                 // int rt_sigtimedwait(const sigset_t *set, siginfo_t *info, const struct timespec *timeout, size_t sigsetsize);
                 self.sys_sigtimedwait(args[0].into(), args[1].into(), args[2].into(), args[3]).await
@@ -841,6 +843,9 @@ impl UserTaskContainer {
                 )
                 .await
             }
+            Sysno::clone3 => {
+                self.sys_clone3(args[0].into(), args[1] as _).await
+            }
             #[cfg(target_arch = "x86_64")]
             Sysno::rename => {
                 self.sys_renameat2(
@@ -913,6 +918,17 @@ impl UserTaskContainer {
             }
             Sysno::capset => {
                 self.sys_capset(args[0].into(), args[1].into()).await
+            }
+            Sysno::delete_module => {
+                self.sys_delete_module(args[0].into(), args[1]).await
+            }
+            Sysno::fallocate => {
+                self.sys_fallocate(
+                    args[0],
+                    args[1] as i32,
+                    args[2] as i64,
+                    args[3] as i64,
+                ).await
             }
             _ => {
                 warn!("unsupported syscall: {}", call_id);

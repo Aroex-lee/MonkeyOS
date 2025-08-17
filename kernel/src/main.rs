@@ -36,6 +36,7 @@ mod utils;
 
 use crate::tasks::current_user_task;
 use crate::user::task_ilegal;
+use crate::tasks::UserTaskControlFlow;
 // use alloc::sync::Arc;
 use core::hint::spin_loop;
 use devices::{self, get_int_device, PAGE_SIZE, VIRT_ADDR_START};
@@ -49,6 +50,7 @@ use polyhal::{va, PhysAddr};
 use polyhal_trap::trap::TrapType;
 use polyhal_trap::trapframe::{TrapFrame, TrapFrameArgs};
 use runtime::frame::{frame_alloc_persist, frame_unalloc};
+use signal::SignalFlags;
 use tasks::UserTask;
 use user::user_cow_int;
 use vfscore::OpenFlags;
@@ -72,7 +74,7 @@ impl PageAlloc for PageAllocImpl {
 
 #[export_name = "_interrupt_for_arch"]
 /// Handle kernel interrupt
-fn kernel_interrupt(cx_ref: &mut TrapFrame, trap_type: TrapType) {
+fn kernel_interrupt(cx_ref: &mut TrapFrame, trap_type: TrapType) -> UserTaskControlFlow {
     match trap_type {
         TrapType::StorePageFault(addr)
         | TrapType::InstructionPageFault(addr)
@@ -97,48 +99,59 @@ fn kernel_interrupt(cx_ref: &mut TrapFrame, trap_type: TrapType) {
             } else {
                 panic!("page fault: {:#x?}", trap_type);
             }
+            UserTaskControlFlow::Continue
         }
         TrapType::IllegalInstruction(addr) => {
             if addr > VIRT_ADDR_START {
-                return;
+                warn!("Kernel illegal instruction at {:#x}, ignoring", addr);
+                return UserTaskControlFlow::Continue;
             }
             let task = current_user_task();
             warn!(
-                "illegal instruction fault @ {:#x} paddr: {:?}",
+                "[task {}] Illegal instruction fault @ {:#x} paddr: {:?}",
+                task.task_id,
                 addr,
                 task.page_table.translate(addr.into()),
             );
-            warn!("the fault occurs @ {:#x}", cx_ref[TrapFrameArgs::SEPC]);
-            // warn!("user_task map: {:#x?}", task.pcb.lock().memset);
+            warn!("[task {}] Fault occurs @ {:#x}", task.task_id, cx_ref[TrapFrameArgs::SEPC]);
+            
+            // 添加额外的安全检查
+            if cx_ref[TrapFrameArgs::SEPC] < 0x1000 || cx_ref[TrapFrameArgs::SEPC] > 0x7fffffffffff {
+                warn!("[task {}] Invalid PC {:#x}, attempting recovery", task.task_id, cx_ref[TrapFrameArgs::SEPC]);
+                // 尝试重置到安全的地址
+                cx_ref[TrapFrameArgs::SEPC] = 0x1000;
+            }
+            
             warn!(
-                "mapped ppn addr: {:#x} @ {:?}",
+                "[task {}] Mapped ppn addr: {:#x} @ {:?}",
+                task.task_id,
                 cx_ref[TrapFrameArgs::SEPC],
                 task.page_table
                     .translate(cx_ref[TrapFrameArgs::SEPC].into())
             );
+            
+            // 调用异常处理函数
             task_ilegal(&task, va!(cx_ref[TrapFrameArgs::SEPC]), cx_ref);
-            // panic!("illegal Instruction")
-            // let signal = task.tcb.read().signal.clone();
-            // if signal.has_sig(SignalFlags::SIGSEGV) {
-            //     task.exit_with_signal(SignalFlags::SIGSEGV.num());
-            // } else {
-            //     return UserTaskControlFlow::Break
-            // }
-            // current_user_task()
-            //     .tcb
-            //     .write()
-            //     .signal
-            //     .add_signal(SignalFlags::SIGSEGV);
-            // return UserTaskControlFlow::Break;
+            
+            // 检查任务是否应该退出
+            if task.tcb.read().signal.has_sig(SignalFlags::SIGILL) {
+                warn!("[task {}] Task received SIGILL, scheduling exit", task.task_id);
+                // 不直接panic，而是让任务正常退出
+                UserTaskControlFlow::Break
+            } else {
+                UserTaskControlFlow::Continue
+            }
         }
         TrapType::SupervisorExternal => {
             get_int_device().try_handle_interrupt(u32::MAX);
+            UserTaskControlFlow::Continue
         }
         _ => {
             // warn!("trap_type: {:?}  context: {:#x?}", trap_type, cx);
             // debug!("kernel_interrupt");
+            UserTaskControlFlow::Continue
         }
-    };
+    }
 }
 
 /// The kernel entry

@@ -4,7 +4,7 @@ use crate::{
         time::WaitUntilsec,
         types::{
             fd::{FutexFlags, AT_CWD},
-            task::CloneFlags,
+            task::{CloneFlags, CloneArgs},
             time::TimeVal,
         },
     },
@@ -34,6 +34,13 @@ impl UserTaskContainer {
     pub async fn sys_chroot(&self, path_ptr: UserRef<i8>) -> SysResult {
         let path = path_ptr.get_cstr().map_err(|_| Errno::EINVAL)?;
         debug!("sys_chroot @ path: {}", path);
+        
+        // 检查权限：只有root用户（effective_uid == 0）才能调用chroot
+        let effective_uid = self.task.pcb.lock().effective_uid;
+        if effective_uid != 0 {
+            return Err(Errno::EPERM);
+        }
+        
         // 需要 root 权限，这里放宽：允许任意调用者
         let dir = self.task.fd_open(AT_CWD, path, OpenFlags::O_RDONLY)?;
         match dir.file_type()? {
@@ -236,6 +243,130 @@ impl UserTaskContainer {
         drop(new_tcb);
         yield_now().await;
         thread::spawn(new_task.clone(), user_entry());
+        Ok(new_task.task_id)
+    }
+
+    /// int clone3(struct clone_args *cl_args, size_t size);
+    /// clone3系统调用：使用结构体参数的现代clone实现
+    pub async fn sys_clone3(
+        &self,
+        cl_args_ptr: UserRef<CloneArgs>,
+        size: usize,
+    ) -> SysResult {
+        debug!(
+            "[task {}] sys_clone3 @ cl_args_ptr: {}, size: {}",
+            self.tid, cl_args_ptr, size
+        );
+
+        // 验证参数
+        if !cl_args_ptr.is_valid() {
+            return Err(Errno::EFAULT);
+        }
+
+        // 验证size参数 - 必须等于CloneArgs的大小
+        if size != core::mem::size_of::<CloneArgs>() {
+            return Err(Errno::E2BIG);
+        }
+
+        // 获取clone参数
+        let cl_args = cl_args_ptr.get_ref();
+        debug!(
+            "[task {}] sys_clone3 @ flags: {:#x}, stack: {:#x}, exit_signal: {}",
+            self.tid, cl_args.flags, cl_args.stack, cl_args.exit_signal
+        );
+
+        // 验证标志位组合的合理性
+        let flags = CloneFlags::from_bits_truncate(cl_args.flags as usize);
+        
+        // 检查无效的标志位组合
+        if flags.contains(CloneFlags::CLONE_THREAD) && !flags.contains(CloneFlags::CLONE_SIGHAND) {
+            // CLONE_THREAD 必须与 CLONE_SIGHAND 一起使用
+            return Err(Errno::EINVAL);
+        }
+        
+        if flags.contains(CloneFlags::CLONE_THREAD) && !flags.contains(CloneFlags::CLONE_VM) {
+            // CLONE_THREAD 必须与 CLONE_VM 一起使用
+            return Err(Errno::EINVAL);
+        }
+
+        // 验证退出信号
+        let sig = (cl_args.exit_signal & 0xff) as u8;
+        if sig == 0 {
+            return Err(Errno::EINVAL);
+        }
+
+        // 验证栈指针
+        if cl_args.stack != 0 {
+            // 检查栈指针是否在用户空间范围内
+            if cl_args.stack < 0x1000 || cl_args.stack > 0x7fffffffffff {
+                return Err(Errno::EINVAL);
+            }
+        }
+
+        // 验证TLS指针
+        if flags.contains(CloneFlags::CLONE_SETTLS) && cl_args.tls != 0 {
+            if cl_args.tls < 0x1000 || cl_args.tls > 0x7fffffffffff {
+                return Err(Errno::EINVAL);
+            }
+        }
+
+        // 创建新任务
+        let new_task = match flags.contains(CloneFlags::CLONE_THREAD) {
+            true => self.task.clone().thread_clone(),
+            false => self.task.clone().cow_fork(),
+        };
+
+        // 设置子线程ID清理
+        let clear_child_tid: UserRef<u32> = if cl_args.child_tid != 0 {
+            let child_tid_ptr = UserRef::from(cl_args.child_tid as usize);
+            // 验证指针有效性
+            if !child_tid_ptr.is_valid() {
+                return Err(Errno::EFAULT);
+            }
+            child_tid_ptr
+        } else {
+            UserRef::from(0)
+        };
+
+        let mut new_tcb = new_task.tcb.write();
+        new_tcb.clear_child_tid = clear_child_tid.addr();
+
+        // 设置栈指针
+        if cl_args.stack != 0 {
+            new_tcb.cx[TrapFrameArgs::SP] = cl_args.stack as usize;
+        }
+
+        // 设置TLS
+        if flags.contains(CloneFlags::CLONE_SETTLS) {
+            new_tcb.cx[TrapFrameArgs::TLS] = cl_args.tls as usize;
+        }
+
+        // 设置父线程ID
+        if flags.contains(CloneFlags::CLONE_PARENT_SETTID) && cl_args.parent_tid != 0 {
+            let parent_tid_ptr = UserRef::from(cl_args.parent_tid as usize);
+            if !parent_tid_ptr.is_valid() {
+                return Err(Errno::EFAULT);
+            }
+            *parent_tid_ptr.get_mut() = new_task.task_id as u32;
+        }
+
+        // 设置子线程ID
+        if flags.contains(CloneFlags::CLONE_CHILD_SETTID) && cl_args.child_tid != 0 {
+            let child_tid_ptr = UserRef::from(cl_args.child_tid as usize);
+            if !child_tid_ptr.is_valid() {
+                return Err(Errno::EFAULT);
+            }
+            *child_tid_ptr.get_mut() = new_task.task_id as u32;
+        }
+
+        // 设置退出信号
+        new_tcb.exit_signal = sig;
+        drop(new_tcb);
+
+        // 启动新任务
+        yield_now().await;
+        thread::spawn(new_task.clone(), user_entry());
+
         Ok(new_task.task_id)
     }
 

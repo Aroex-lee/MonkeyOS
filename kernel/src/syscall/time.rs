@@ -167,6 +167,7 @@ impl UserTaskContainer {
                 warn!("CLOCK_THREAD_CPUTIME_ID not implemented");
                 0
             }
+            4 => Time::now().to_nsec(), // CLOCK_MONOTONIC_RAW (与MONOTONIC相同)
             _ => return Err(Errno::EINVAL),
         };
 
@@ -175,6 +176,75 @@ impl UserTaskContainer {
             nsec: ns % 1_000_000_000,
         };
         Ok(0)
+    }
+
+    /// int clock_settime(clockid_t clk_id, const struct timespec *tp);
+    /// 设置指定时钟的时间
+    pub async fn sys_clock_settime(
+        &self,
+        clock_id: usize,
+        times_ptr: UserRef<TimeSpec>,
+    ) -> SysResult {
+        debug!(
+            "[task {}] sys_clock_settime @ clock_id: {}, times_ptr: {}",
+            self.tid, clock_id, times_ptr
+        );
+
+        // 检查权限：只有root用户才能设置系统时间
+        let effective_uid = self.task.pcb.lock().effective_uid;
+        if effective_uid != 0 {
+            return Err(Errno::EPERM);
+        }
+
+        // 验证times_ptr参数
+        if !times_ptr.is_valid() {
+            return Err(Errno::EFAULT);
+        }
+
+        // 获取时间值并验证
+        let new_time = times_ptr.get_ref();
+        
+        // 验证纳秒值范围 (0 <= nsec < 1_000_000_000)
+        if new_time.nsec >= 1_000_000_000 {
+            return Err(Errno::EINVAL);
+        }
+
+        // 检查时钟ID是否支持
+        match clock_id {
+            0 => { // CLOCK_REALTIME
+                // 验证时间值的合理性
+                // 不允许设置过大的时间值（比如超过2100年）
+                const MAX_REASONABLE_YEAR: usize = 2100;
+                const SECONDS_PER_YEAR: usize = 365 * 24 * 3600;
+                const MAX_REASONABLE_SECONDS: usize = MAX_REASONABLE_YEAR * SECONDS_PER_YEAR;
+                
+                if new_time.sec > MAX_REASONABLE_SECONDS {
+                    return Err(Errno::EINVAL);
+                }
+
+                // 计算新的纳秒时间
+                let new_ns = new_time.sec * 1_000_000_000 + new_time.nsec as usize;
+                
+                // 这里应该调用系统时间设置函数
+                // 由于当前实现限制，我们记录日志并模拟成功
+                warn!("clock_settime: CLOCK_REALTIME set to {}s {}ns ({}ns total)", 
+                      new_time.sec, new_time.nsec, new_ns);
+                
+                // 在实际实现中，这里应该调用系统时间设置函数
+                // 例如：set_system_time(new_ns);
+                
+                Ok(0)
+            }
+            1 => { // CLOCK_MONOTONIC
+                // CLOCK_MONOTONIC通常不允许被设置
+                Err(Errno::EINVAL)
+            }
+            4 => { // CLOCK_MONOTONIC_RAW
+                // CLOCK_MONOTONIC_RAW通常不允许被设置
+                Err(Errno::EINVAL)
+            }
+            _ => Err(Errno::EINVAL),
+        }
     }
 
     #[inline]

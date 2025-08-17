@@ -1,6 +1,10 @@
 use num_derive::FromPrimitive;
 
 pub const AT_CWD: isize = -100;
+pub const AT_EMPTY_PATH: isize = 0x1000;
+pub const AT_SYMLINK_NOFOLLOW: isize = 0x100;
+pub const AT_REMOVEDIR: isize = 0x200;
+pub const AT_NO_AUTOMOUNT: isize = 0x800;
 
 #[repr(u32)]
 #[derive(Debug, Clone, PartialEq, FromPrimitive)]
@@ -79,6 +83,10 @@ pub const AT_STATX_SYNC_TYPE: u32 = 0x6000;
 pub const AT_STATX_SYNC_AS_STAT: u32 = 0x0000;
 pub const AT_STATX_FORCE_SYNC: u32 = 0x2000;
 pub const AT_STATX_DONT_SYNC: u32 = 0x4000;
+
+// close_range 相关常量
+pub const CLOSE_RANGE_UNSHARE: u32 = 0x00000001;
+pub const CLOSE_RANGE_CLOEXEC: u32 = 0x00000002;
 
 // statx mask 标志
 pub const STATX_TYPE: u32 = 0x00000001;

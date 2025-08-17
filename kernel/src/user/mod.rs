@@ -508,16 +508,29 @@ impl UserTaskContainer {
 }
 
 pub fn task_ilegal(task: &Arc<UserTask>, vaddr: VirtAddr, cx_ref: &mut TrapFrame) {
+    warn!(
+        "[task {}] Illegal instruction at {:#x}, PC: {:#x}",
+        task.task_id, vaddr.raw(), cx_ref[TrapFrameArgs::SEPC]
+    );
+
     let mut pcb = task.pcb.lock();
     let area = pcb.memset.iter_mut().find(|x| x.contains(vaddr.raw()));
+    
     if let Some(area) = area {
         let finded = area.mtrackers.iter_mut().find(|x| x.vaddr == vaddr);
         match finded {
             Some(_) => {
+                // 尝试跳过当前指令
+                warn!("[task {}] Skipping instruction at {:#x}", task.task_id, vaddr.raw());
                 cx_ref[TrapFrameArgs::SEPC] += 2;
             }
             None => {
+                // 发送SIGILL信号
+                warn!("[task {}] Sending SIGILL for illegal instruction at {:#x}", task.task_id, vaddr.raw());
                 task.tcb.write().signal.add_signal(SignalFlags::SIGILL);
+                
+                // 记录内存转储（仅在调试模式下）
+                #[cfg(debug_assertions)]
                 unsafe {
                     hexdump(
                         core::slice::from_raw_parts_mut(vaddr.raw() as _, 0x1000),
@@ -527,13 +540,25 @@ pub fn task_ilegal(task: &Arc<UserTask>, vaddr: VirtAddr, cx_ref: &mut TrapFrame
             }
         };
     } else {
+        // 地址不在任何内存区域内
+        warn!("[task {}] Address {:#x} not in any memory area", task.task_id, vaddr.raw());
         task.tcb.write().signal.add_signal(SignalFlags::SIGILL);
+        
+        // 记录内存转储（仅在调试模式下）
+        #[cfg(debug_assertions)]
         unsafe {
             hexdump(
                 core::slice::from_raw_parts_mut(vaddr.raw() as _, 0x1000),
                 vaddr.raw(),
             );
         }
+    }
+    
+    // 添加额外的安全检查
+    if cx_ref[TrapFrameArgs::SEPC] < 0x1000 || cx_ref[TrapFrameArgs::SEPC] > 0x7fffffffffff {
+        warn!("[task {}] Invalid PC value {:#x}, resetting to safe value", 
+              task.task_id, cx_ref[TrapFrameArgs::SEPC]);
+        cx_ref[TrapFrameArgs::SEPC] = 0x1000; // 重置到安全的起始地址
     }
 }
 

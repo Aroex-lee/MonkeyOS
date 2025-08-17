@@ -28,3 +28,20 @@ bitflags! {
         const CLONE_IO	            = 0x80000000;
     }
 }
+
+/// clone3系统调用的参数结构体
+#[repr(C)]
+#[derive(Debug, Clone, Copy)]
+pub struct CloneArgs {
+    pub flags: u64,        // 克隆标志
+    pub pidfd: u64,        // 父进程文件描述符
+    pub child_tid: u64,    // 子线程ID指针
+    pub parent_tid: u64,   // 父线程ID指针
+    pub exit_signal: u64,  // 退出信号
+    pub stack: u64,        // 栈指针
+    pub stack_size: u64,   // 栈大小
+    pub tls: u64,          // 线程本地存储
+    pub set_tid: u64,      // 设置线程ID数组
+    pub set_tid_size: u64, // 线程ID数组大小
+    pub cgroup: u64,       // cgroup文件描述符
+}
