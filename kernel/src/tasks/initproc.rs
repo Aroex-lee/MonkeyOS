@@ -480,7 +480,6 @@ pub async fn initproc() {
         )
         .await;
 
-
         set_libc_path("/glibc/lib".to_string());
         set_dyn_path("/glibc/lib/ld-linux-riscv64-lp64d.so.1".to_string());
         let glibc_home_dir = PathBuf::from("/glibc/basic");
@@ -564,30 +563,58 @@ pub async fn initproc() {
         .await;
 
         // 在运行LTP测试之前，验证关键命令的可用性
-        command("/glibc/busybox echo 'Verifying essential commands...'", glibc_home_dir.clone()).await;
-        
+        command(
+            "/glibc/busybox echo 'Verifying essential commands...'",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
         // 确保PATH包含/bin目录，并设置正确的工作目录
-        command("/glibc/busybox export PATH=/bin:/usr/bin:/glibc/bin:$PATH", glibc_home_dir.clone()).await;
+        command(
+            "/glibc/busybox export PATH=/bin:/usr/bin:/glibc/bin:$PATH",
+            glibc_home_dir.clone(),
+        )
+        .await;
         command("/glibc/busybox cd /glibc", glibc_home_dir.clone()).await;
         command("/glibc/busybox pwd", glibc_home_dir.clone()).await;
-        
+
         // 验证命令是否可用
-        command("/glibc/busybox basename /path/to/file", glibc_home_dir.clone()).await;
+        command(
+            "/glibc/busybox basename /path/to/file",
+            glibc_home_dir.clone(),
+        )
+        .await;
         command("/glibc/busybox which basename", glibc_home_dir.clone()).await;
-        
+
         // 验证PATH设置是否正确
-        command("/glibc/busybox echo 'Current PATH:'", glibc_home_dir.clone()).await;
+        command(
+            "/glibc/busybox echo 'Current PATH:'",
+            glibc_home_dir.clone(),
+        )
+        .await;
         command("/glibc/busybox echo $PATH", glibc_home_dir.clone()).await;
-        
+
         // 验证关键命令的完整路径
-        command("/glibc/busybox ls -la /bin/basename", glibc_home_dir.clone()).await;
+        command(
+            "/glibc/busybox ls -la /bin/basename",
+            glibc_home_dir.clone(),
+        )
+        .await;
         command("/glibc/busybox ls -la /bin/dirname", glibc_home_dir.clone()).await;
         command("/glibc/busybox ls -la /bin/sh", glibc_home_dir.clone()).await;
-        
+
         // 测试命令执行
-        command("/glibc/busybox /bin/basename /path/to/file", glibc_home_dir.clone()).await;
-        command("/glibc/busybox /bin/dirname /path/to/file", glibc_home_dir.clone()).await;
-        
+        command(
+            "/glibc/busybox /bin/basename /path/to/file",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/busybox /bin/dirname /path/to/file",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
         // 使用完整路径执行LTP测试脚本，确保环境正确
         // command("/glibc/busybox sh /glibc/ltp_testcode.sh", glibc_home_dir.clone()).await;
         run_ltp_tests_glibc(glibc_home_dir.clone()).await;
@@ -1227,17 +1254,41 @@ pub async fn initproc() {
             glibc_home_dir.clone(),
         )
         .await;
-        
+
         // 为LTP测试添加必要的命令链接
-        command("/glibc/busybox cp /glibc/busybox /bin/basename", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/dirname", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/cat", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/echo", glibc_home_dir.clone()).await;
-        
+        command(
+            "/glibc/busybox cp /glibc/busybox /bin/basename",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/busybox cp /glibc/busybox /bin/dirname",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/busybox cp /glibc/busybox /bin/cat",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/busybox cp /glibc/busybox /bin/echo",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
         command("/glibc/busybox chmod +x /sleep", glibc_home_dir.clone()).await;
         command("/glibc/busybox chmod +x /bin/sleep", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/basename", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/dirname", glibc_home_dir.clone()).await;
+        command(
+            "/glibc/busybox chmod +x /bin/basename",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/busybox chmod +x /bin/dirname",
+            glibc_home_dir.clone(),
+        )
+        .await;
         command("/glibc/busybox chmod +x /bin/cat", glibc_home_dir.clone()).await;
         command("/glibc/busybox chmod +x /bin/echo", glibc_home_dir.clone()).await;
 
@@ -1268,30 +1319,58 @@ pub async fn initproc() {
         .await;
 
         // 在运行LTP测试之前，验证关键命令的可用性
-        command("/glibc/busybox echo 'Verifying essential commands...'", glibc_home_dir.clone()).await;
-        
+        command(
+            "/glibc/busybox echo 'Verifying essential commands...'",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
         // 确保PATH包含/bin目录，并设置正确的工作目录
-        command("/glibc/busybox export PATH=/bin:/usr/bin:/glibc/bin:$PATH", glibc_home_dir.clone()).await;
+        command(
+            "/glibc/busybox export PATH=/bin:/usr/bin:/glibc/bin:$PATH",
+            glibc_home_dir.clone(),
+        )
+        .await;
         command("/glibc/busybox cd /glibc", glibc_home_dir.clone()).await;
         command("/glibc/busybox pwd", glibc_home_dir.clone()).await;
-        
+
         // 验证命令是否可用
-        command("/glibc/busybox basename /path/to/file", glibc_home_dir.clone()).await;
+        command(
+            "/glibc/busybox basename /path/to/file",
+            glibc_home_dir.clone(),
+        )
+        .await;
         command("/glibc/busybox which basename", glibc_home_dir.clone()).await;
-        
+
         // 验证PATH设置是否正确
-        command("/glibc/busybox echo 'Current PATH:'", glibc_home_dir.clone()).await;
+        command(
+            "/glibc/busybox echo 'Current PATH:'",
+            glibc_home_dir.clone(),
+        )
+        .await;
         command("/glibc/busybox echo $PATH", glibc_home_dir.clone()).await;
-        
+
         // 验证关键命令的完整路径
-        command("/glibc/busybox ls -la /bin/basename", glibc_home_dir.clone()).await;
+        command(
+            "/glibc/busybox ls -la /bin/basename",
+            glibc_home_dir.clone(),
+        )
+        .await;
         command("/glibc/busybox ls -la /bin/dirname", glibc_home_dir.clone()).await;
         command("/glibc/busybox ls -la /bin/sh", glibc_home_dir.clone()).await;
-        
+
         // 测试命令执行
-        command("/glibc/busybox /bin/basename /path/to/file", glibc_home_dir.clone()).await;
-        command("/glibc/busybox /bin/dirname /path/to/file", glibc_home_dir.clone()).await;
-        
+        command(
+            "/glibc/busybox /bin/basename /path/to/file",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/busybox /bin/dirname /path/to/file",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
         // 使用完整路径执行LTP测试脚本，确保环境正确
         // command("/glibc/busybox sh /glibc/ltp_testcode.sh", glibc_home_dir.clone()).await;
         run_ltp_tests_glibc(glibc_home_dir.clone()).await;
@@ -1489,11 +1568,115 @@ pub async fn initproc() {
 }
 async fn run_ltp_tests(home_dir: PathBuf) {
     // Complete list of LTP tests (excluding .sh files)
-    let ltp_tests = vec![             
-        
-        
-        
-        
+    let ltp_tests = vec![
+        //漏网之鱼
+        "fcntl01",
+        "fcntl01_64",
+        "fcntl02",
+        "fcntl02_64",
+        "fcntl03",
+        "fcntl03_64",
+        "fcntl04",
+        "fcntl04_64",
+        "fcntl05",
+        "fcntl05_64",
+        "fcntl07",
+        "fcntl07_64",
+        "fcntl08",
+        "fcntl08_64",
+        "fcntl09",
+        "fcntl09_64",
+        "fcntl10",
+        "fcntl10_64",
+        "fcntl11",
+        "fcntl11_64",
+        "fcntl12",
+        "fcntl12_64",
+        "fcntl13",
+        "fcntl13_64",
+        "fcntl14",
+        "fcntl14_64",
+        "fcntl15",
+        "fcntl15_64",
+        "fcntl16",
+        "fcntl16_64",
+        "fcntl17",
+        "fcntl17_64",
+        "fcntl18",
+        "fcntl18_64",
+        "fcntl19",
+        "fcntl19_64",
+        "fcntl20",
+        "fcntl20_64",
+        "fcntl21",
+        "fcntl21_64",
+        "fcntl22",
+        "fcntl22_64",
+        "fcntl23",
+        "fcntl23_64",
+        "fcntl24",
+        "fcntl24_64",
+        "fcntl25",
+        "fcntl25_64",
+        "fcntl26",
+        "fcntl26_64",
+        "fcntl27",
+        "fcntl27_64",
+        "fcntl29",
+        "fcntl29_64",
+        "fcntl30",
+        "fcntl30_64",
+        "fcntl31",
+        "fcntl31_64",
+        "fcntl32",
+        "fcntl32_64",
+        "fcntl33",
+        "fcntl33_64",
+        "fcntl34",
+        "fcntl34_64",
+        "fcntl35",
+        "fcntl35_64",
+        "fcntl36",
+        "fcntl36_64",
+        "fcntl37",
+        "fcntl37_64",
+        "fcntl38",
+        "fcntl38_64",
+        "fcntl39",
+        "fcntl39_64",
+        "mknod01",
+        "mknod02",
+        "mknod03",
+        "mknod04",
+        "mknod05",
+        "mknod06",
+        "mknod07",
+        "mknod08",
+        "mknod09",
+        "mknodat01",
+        "mknodat02",
+        "mlock01",
+        "mlock02",
+        "mlock03",
+        "mlock04",
+        "mlock05",
+        "mlock201",
+        "mlock202",
+        "fsync02",
+        "memcpy01",
+        "memcmp01",
+        "msgctl04",
+        "epoll_pwait02",
+        "epoll_wait01",
+        "epoll_wait04",
+        "epoll_wait07",
+        "delete_module01",
+        "dirtypipe",
+        "fsstress",
+        "getpriority02",
+        "getsockopt01",
+        "gettid02",
+        "ioctl_ns07",
         // "add_key05",
         // "adjtimex01",
         // "adjtimex02",
@@ -3600,7 +3783,7 @@ async fn run_ltp_tests(home_dir: PathBuf) {
         "timer_settime02",
         // "timer_settime03",
         // "timerfd01",
-        
+
         // "timerfd_settime02",
         "times01",
         "times03",
@@ -3845,6 +4028,114 @@ async fn run_ltp_tests(home_dir: PathBuf) {
 async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
     // Complete list of LTP tests (excluding .sh files)
     let ltp_tests = vec![
+        //漏网之鱼
+        "fcntl01",
+        "fcntl01_64",
+        "fcntl02",
+        "fcntl02_64",
+        "fcntl03",
+        "fcntl03_64",
+        "fcntl04",
+        "fcntl04_64",
+        "fcntl05",
+        "fcntl05_64",
+        "fcntl07",
+        "fcntl07_64",
+        "fcntl08",
+        "fcntl08_64",
+        "fcntl09",
+        "fcntl09_64",
+        "fcntl10",
+        "fcntl10_64",
+        "fcntl11",
+        "fcntl11_64",
+        "fcntl12",
+        "fcntl12_64",
+        "fcntl13",
+        "fcntl13_64",
+        "fcntl14",
+        "fcntl14_64",
+        "fcntl15",
+        "fcntl15_64",
+        "fcntl16",
+        "fcntl16_64",
+        "fcntl17",
+        "fcntl17_64",
+        "fcntl18",
+        "fcntl18_64",
+        "fcntl19",
+        "fcntl19_64",
+        "fcntl20",
+        "fcntl20_64",
+        "fcntl21",
+        "fcntl21_64",
+        "fcntl22",
+        "fcntl22_64",
+        "fcntl23",
+        "fcntl23_64",
+        "fcntl24",
+        "fcntl24_64",
+        "fcntl25",
+        "fcntl25_64",
+        "fcntl26",
+        "fcntl26_64",
+        "fcntl27",
+        "fcntl27_64",
+        "fcntl29",
+        "fcntl29_64",
+        "fcntl30",
+        "fcntl30_64",
+        "fcntl31",
+        "fcntl31_64",
+        "fcntl32",
+        "fcntl32_64",
+        "fcntl33",
+        "fcntl33_64",
+        "fcntl34",
+        "fcntl34_64",
+        "fcntl35",
+        "fcntl35_64",
+        "fcntl36",
+        "fcntl36_64",
+        "fcntl37",
+        "fcntl37_64",
+        "fcntl38",
+        "fcntl38_64",
+        "fcntl39",
+        "fcntl39_64",
+        "mknod01",
+        "mknod02",
+        "mknod03",
+        "mknod04",
+        "mknod05",
+        "mknod06",
+        "mknod07",
+        "mknod08",
+        "mknod09",
+        "mknodat01",
+        "mknodat02",
+        "mlock01",
+        "mlock02",
+        "mlock03",
+        "mlock04",
+        "mlock05",
+        "mlock201",
+        "mlock202",
+        "fsync02",
+        "memcpy01",
+        "memcmp01",
+        "msgctl04",
+        "epoll_pwait02",
+        "epoll_wait01",
+        "epoll_wait04",
+        "epoll_wait07",
+        "delete_module01",
+        "dirtypipe",
+        "fsstress",
+        "getpriority02",
+        "getsockopt01",
+        "gettid02",
+        "ioctl_ns07",
         // "add_key05",
         // "adjtimex01",
         // "adjtimex02",
@@ -5951,7 +6242,7 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         "timer_settime02",
         // "timer_settime03",
         // "timerfd01",
-        
+
         // "timerfd_settime02",
         "times01",
         "times03",
@@ -6191,8 +6482,6 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         .await;
     }
 }
-
-
 
 async fn run_musl_tests(home_dir: PathBuf, exclude: Vec<(&str, &str, &str, PathBuf)>) {
     let musl_static_tests = vec![
