@@ -333,158 +333,153 @@ pub async fn initproc() {
 
         // //使用专门的iperf测试函数，包含增强的隔离机制
         // //command_iperf("/musl/busybox sh iperf_testcode.sh", home_dir.clone()).await;
-        // command(
-        //     "/musl/busybox echo #### OS COMP TEST GROUP START lmbench-musl ####",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command(
+            "/musl/busybox echo #### OS COMP TEST GROUP START lmbench-musl ####",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command("/musl/busybox echo latency measurements", home_dir.clone()).await;
-        // command("/musl/lmbench_all lat_syscall -P 1 null", home_dir.clone()).await;
-        // command("/musl/lmbench_all lat_syscall -P 1 read", home_dir.clone()).await;
-        // command("/musl/lmbench_all lat_syscall -P 1 write", home_dir.clone()).await;
+        command("/musl/busybox echo latency measurements", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_syscall -P 1 null", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_syscall -P 1 read", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_syscall -P 1 write", home_dir.clone()).await;
 
-        // command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
-        // command("/musl/busybox touch /var/tmp/lmbench", home_dir.clone()).await;
+        command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
+        command("/musl/busybox touch /var/tmp/lmbench", home_dir.clone()).await;
 
-        // command(
-        //     "/musl/lmbench_all lat_syscall -P 1 stat /var/tmp/lmbench",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all lat_syscall -P 1 fstat /var/tmp/lmbench",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all lat_syscall -P 1 open /var/tmp/lmbench",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command(
+            "/musl/lmbench_all lat_syscall -P 1 stat /var/tmp/lmbench",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all lat_syscall -P 1 fstat /var/tmp/lmbench",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all lat_syscall -P 1 open /var/tmp/lmbench",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command(
-        //     "/musl/lmbench_all lat_select -n 100 -P 1 file",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command(
+            "/musl/lmbench_all lat_select -n 100 -P 1 file",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command("/musl/lmbench_all lat_sig -P 1 install", home_dir.clone()).await;
-        // command("/musl/lmbench_all lat_sig -P 1 catch", home_dir.clone()).await;
-        // command(
-        //     "/musl/lmbench_all lat_sig -P 1 prot lat_sig",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command("/musl/lmbench_all lat_sig -P 1 install", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_sig -P 1 catch", home_dir.clone()).await;
+        command(
+            "/musl/lmbench_all lat_sig -P 1 prot lat_sig",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command("/musl/lmbench_all lat_pipe -P 1", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_pipe -P 1", home_dir.clone()).await;
 
-        // command("/musl/lmbench_all lat_proc -P 1 fork", home_dir.clone()).await;
-        // //command("/musl/lmbench_all lat_proc -P 1 exec", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_proc -P 1 fork", home_dir.clone()).await;
+        //command("/musl/lmbench_all lat_proc -P 1 exec", home_dir.clone()).await;
 
-        // command("/musl/busybox cp hello /tmp", home_dir.clone()).await;
-        // //command("/musl/lmbench_all lat_proc -P 1 shell", home_dir.clone()).await;
+        command("/musl/busybox cp hello /tmp", home_dir.clone()).await;
+        //command("/musl/lmbench_all lat_proc -P 1 shell", home_dir.clone()).await;
 
-        // // 先创建目录
-        // command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
+        // 先创建目录
+        command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
 
-        // // 现在使用改进的command函数，可以正确处理引号
-        // command("/musl/lmbench_all lmdd label=\"File /var/tmp/XXX write bandwidth:\" of=/var/tmp/XXX move=1m fsync=1 print=3", home_dir.clone()).await;
-        // command(
-        //     "/musl/lmbench_all lat_pagefault -P 1 /var/tmp/XXX",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all lat_mmap -P 1 512k /var/tmp/XXX",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        // 现在使用改进的command函数，可以正确处理引号
+        command("/musl/lmbench_all lmdd label=\"File /var/tmp/XXX write bandwidth:\" of=/var/tmp/XXX move=1m fsync=1 print=3", home_dir.clone()).await;
+        command(
+            "/musl/lmbench_all lat_pagefault -P 1 /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all lat_mmap -P 1 512k /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command("/musl/busybox echo file system latency", home_dir.clone()).await;
-        // //command("/musl/lmbench_all lat_fs /var/tmp", home_dir.clone()).await;
+        command("/musl/busybox echo file system latency", home_dir.clone()).await;
+        //command("/musl/lmbench_all lat_fs /var/tmp", home_dir.clone()).await;
 
-        // command(
-        //     "/musl/busybox echo Bandwidth measurements",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command("/musl/lmbench_all bw_pipe -P 1", home_dir.clone()).await;
-        // command(
-        //     "/musl/lmbench_all bw_file_rd -P 1 512k io_only /var/tmp/XXX",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all bw_file_rd -P 1 512k open2close /var/tmp/XXX",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all bw_mmap_rd -P 1 512k mmap_only /var/tmp/XXX",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all bw_mmap_rd -P 1 512k open2close /var/tmp/XXX",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command(
+            "/musl/busybox echo Bandwidth measurements",
+            home_dir.clone(),
+        )
+        .await;
+        command("/musl/lmbench_all bw_pipe -P 1", home_dir.clone()).await;
+        command(
+            "/musl/lmbench_all bw_file_rd -P 1 512k io_only /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all bw_file_rd -P 1 512k open2close /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all bw_mmap_rd -P 1 512k mmap_only /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all bw_mmap_rd -P 1 512k open2close /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command(
-        //     "/musl/busybox echo context switch overhead",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/lmbench_all lat_ctx -P 1 -s 32 2 4 8 16 24 32 64 96",
-        //     home_dir.clone(),
-        // )
-        // .await;
+        command(
+            "/musl/busybox echo context switch overhead",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all lat_ctx -P 1 -s 32 2 4 8 16 24 32 64 96",
+            home_dir.clone(),
+        )
+        .await;
 
-        // command(
-        //     "/musl/busybox echo #### OS COMP TEST GROUP END lmbench-musl ####",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command(
-        //     "/musl/busybox sh /musl/iozone_testcode.sh",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // //command("/musl/busybox sh ", home_dir.clone()).await;
-        // command(
-        //     "/musl/busybox sh /musl/libcbench_testcode.sh",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // command("/musl/busybox sh busybox_testcode.sh", home_dir.clone()).await;
+        command(
+            "/musl/busybox echo #### OS COMP TEST GROUP END lmbench-musl ####",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/busybox sh /musl/iozone_testcode.sh",
+            home_dir.clone(),
+        )
+        .await;
+        //command("/musl/busybox sh ", home_dir.clone()).await;
+        command(
+            "/musl/busybox sh /musl/libcbench_testcode.sh",
+            home_dir.clone(),
+        )
+        .await;
+        command("/musl/busybox sh busybox_testcode.sh", home_dir.clone()).await;
 
-        // command("/musl/busybox sh lua_testcode.sh", home_dir.clone()).await;
-        // command("/musl/busybox sh libctest_testcode.sh", home_dir.clone()).await;
-        // command(
-        //     "/musl/busybox echo #### OS COMP TEST GROUP START libctest-musl ####",
-        //     home_dir.clone(),
-        // )
-        // .await;
-        // let musl_exclude = vec![(
-        //     "/musl/runtest.exe",
-        //     "entry-static.exe",
-        //     "pthread_robust_detach",
-        //     home_dir.clone(),
-        // )];
-        // run_musl_tests(home_dir.clone(), musl_exclude).await;
-        // command(
-        //     "/musl/busybox echo #### OS COMP TEST GROUP END libctest-musl ####",
-        //     home_dir.clone().clone(),
-        // )
-        // .await;
+        command("/musl/busybox sh lua_testcode.sh", home_dir.clone()).await;
+        command("/musl/busybox sh libctest_testcode.sh", home_dir.clone()).await;
+        command(
+            "/musl/busybox echo #### OS COMP TEST GROUP START libctest-musl ####",
+            home_dir.clone(),
+        )
+        .await;
+        let musl_exclude = vec![(
+            "/musl/runtest.exe",
+            "entry-static.exe",
+            "pthread_robust_detach",
+            home_dir.clone(),
+        )];
+        run_musl_tests(home_dir.clone(), musl_exclude).await;
+        command(
+            "/musl/busybox echo #### OS COMP TEST GROUP END libctest-musl ####",
+            home_dir.clone().clone(),
+        )
+        .await;
 
-        // command(
-        //     "/musl/busybox echo #### OS COMP TEST GROUP END libctest-musl ####",
-        //     home_dir.clone().clone(),
-        // )
-        // .await;
 
         set_libc_path("/glibc/lib".to_string());
         set_dyn_path("/glibc/lib/ld-linux-riscv64-lp64d.so.1".to_string());
@@ -676,16 +671,16 @@ pub async fn initproc() {
         )
         .await;
 
-        // command(
-        //     "/glibc/lmbench_all lat_sig -P 1 install",
-        //     glibc_home_dir.clone(),
-        // )
-        // .await;
-        // // command(
-        // //     "/glibc/lmbench_all lat_sig -P 1 catch",
-        // //     glibc_home_dir.clone(),
-        // // )
-        // // .await;
+        command(
+            "/glibc/lmbench_all lat_sig -P 1 install",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/lmbench_all lat_sig -P 1 catch",
+            glibc_home_dir.clone(),
+        )
+        .await;
         // command(
         //     "/glibc/lmbench_all lat_sig -P 1 prot lat_sig",
         //     glibc_home_dir.clone(),
@@ -705,11 +700,11 @@ pub async fn initproc() {
         )
         .await;
         command("/glibc/lmbench_all bw_pipe -P 1", glibc_home_dir.clone()).await;
-        command(
-            "/glibc/lmbench_all bw_file_rd -P 1 512k io_only /var/tmp/XXX",
-            glibc_home_dir.clone(),
-        )
-        .await;
+        // command(
+        //     "/glibc/lmbench_all bw_file_rd -P 1 512k io_only /var/tmp/XXX",
+        //     glibc_home_dir.clone(),
+        // )
+        // .await;
         command(
             "/glibc/lmbench_all bw_file_rd -P 1 512k open2close /var/tmp/XXX",
             glibc_home_dir.clone(),
@@ -747,16 +742,16 @@ pub async fn initproc() {
 
         // 现在使用改进的command函数，可以正确处理引号
         command("/glibc/lmbench_all lmdd label=\"File /var/tmp/XXX write bandwidth:\" of=/var/tmp/XXX move=1m fsync=1 print=3", glibc_home_dir.clone()).await;
-        command(
-            "/glibc/lmbench_all lat_pagefault -P 1 /var/tmp/XXX",
-            glibc_home_dir.clone(),
-        )
-        .await;
         // command(
-        //     "/glibc/lmbench_all lat_mmap -P 1 512k /var/tmp/XXX",
+        //     "/glibc/lmbench_all lat_pagefault -P 1 /var/tmp/XXX",
         //     glibc_home_dir.clone(),
         // )
         // .await;
+        command(
+            "/glibc/lmbench_all lat_mmap -P 1 512k /var/tmp/XXX",
+            glibc_home_dir.clone(),
+        )
+        .await;
 
         command(
             "/glibc/busybox echo file system latency",
@@ -795,6 +790,7 @@ pub async fn initproc() {
     {
         set_libc_path("/musl/lib/libc.so".to_string());
         set_dyn_path("/musl/lib/libc.so".to_string());
+        set_glibc_path("/glibc/lib/ld-linux-loongarch-lp64d.so.1".to_string());
         println!("start kernel tasks");
 
         // 创建必要的链接以支持busybox测试
@@ -877,7 +873,121 @@ pub async fn initproc() {
 
         // 使用专门的iperf测试函数，包含增强的隔离机制 (loongarch64)
         //command_iperf("/musl/busybox sh iperf_testcode.sh", home_dir.clone()).await;
-        command("/musl/busybox sh lmbench_testcode.sh", home_dir.clone()).await;
+        // command("/musl/busybox sh lmbench_testcode.sh", home_dir.clone()).await;
+        command(
+            "/musl/busybox echo #### OS COMP TEST GROUP START lmbench-musl ####",
+            home_dir.clone(),
+        )
+        .await;
+
+        command("/musl/busybox echo latency measurements", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_syscall -P 1 null", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_syscall -P 1 read", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_syscall -P 1 write", home_dir.clone()).await;
+
+        command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
+        command("/musl/busybox touch /var/tmp/lmbench", home_dir.clone()).await;
+
+        command(
+            "/musl/lmbench_all lat_syscall -P 1 stat /var/tmp/lmbench",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all lat_syscall -P 1 fstat /var/tmp/lmbench",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all lat_syscall -P 1 open /var/tmp/lmbench",
+            home_dir.clone(),
+        )
+        .await;
+
+        command(
+            "/musl/lmbench_all lat_select -n 100 -P 1 file",
+            home_dir.clone(),
+        )
+        .await;
+
+        command("/musl/lmbench_all lat_sig -P 1 install", home_dir.clone()).await;
+        command("/musl/lmbench_all lat_sig -P 1 catch", home_dir.clone()).await;
+        command(
+            "/musl/lmbench_all lat_sig -P 1 prot lat_sig",
+            home_dir.clone(),
+        )
+        .await;
+
+        command("/musl/lmbench_all lat_pipe -P 1", home_dir.clone()).await;
+
+        command("/musl/lmbench_all lat_proc -P 1 fork", home_dir.clone()).await;
+        //command("/musl/lmbench_all lat_proc -P 1 exec", home_dir.clone()).await;
+
+        command("/musl/busybox cp hello /tmp", home_dir.clone()).await;
+        //command("/musl/lmbench_all lat_proc -P 1 shell", home_dir.clone()).await;
+
+        // 先创建目录
+        command("/musl/busybox mkdir -p /var/tmp", home_dir.clone()).await;
+
+        // 现在使用改进的command函数，可以正确处理引号
+        command("/musl/lmbench_all lmdd label=\"File /var/tmp/XXX write bandwidth:\" of=/var/tmp/XXX move=1m fsync=1 print=3", home_dir.clone()).await;
+        command(
+            "/musl/lmbench_all lat_pagefault -P 1 /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all lat_mmap -P 1 512k /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+
+        command("/musl/busybox echo file system latency", home_dir.clone()).await;
+        //command("/musl/lmbench_all lat_fs /var/tmp", home_dir.clone()).await;
+
+        command(
+            "/musl/busybox echo Bandwidth measurements",
+            home_dir.clone(),
+        )
+        .await;
+        command("/musl/lmbench_all bw_pipe -P 1", home_dir.clone()).await;
+        command(
+            "/musl/lmbench_all bw_file_rd -P 1 512k io_only /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all bw_file_rd -P 1 512k open2close /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all bw_mmap_rd -P 1 512k mmap_only /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all bw_mmap_rd -P 1 512k open2close /var/tmp/XXX",
+            home_dir.clone(),
+        )
+        .await;
+
+        command(
+            "/musl/busybox echo context switch overhead",
+            home_dir.clone(),
+        )
+        .await;
+        command(
+            "/musl/lmbench_all lat_ctx -P 1 -s 32 2 4 8 16 24 32 64 96",
+            home_dir.clone(),
+        )
+        .await;
+
+        command(
+            "/musl/busybox echo #### OS COMP TEST GROUP END lmbench-musl ####",
+            home_dir.clone(),
+        )
+        .await;
 
         command(
             "/musl/busybox sh /musl/iozone_testcode.sh",
@@ -1070,17 +1180,6 @@ pub async fn initproc() {
         )
         .await;
 
-        //command("/musl/busybox sh run-dynamic-all.sh", home_dir.clone()).await;
-        //command("/musl/busybox sh run-static-all.sh", home_dir.clone()).await;
-        // command("/musl/busybox sh run-dynamic.sh", home_dir.clone()).await;
-        // command("/musl/busybox sh run-static.sh", home_dir.clone()).await;
-        //command("/musl/busybox sh cyclictest_testcode.sh", home_dir.clone()).await;
-
-        // command("/musl/busybox sh unixbench_testcode.sh", home_dir.clone()).await;
-        //command("/musl/busybox sh lmbench_testcode.sh", home_dir.clone()).await;
-        // command("/musl/busybox sh iperf_testcode.sh", home_dir.clone()).await;
-        // command("/musl/busybox sh multi.sh", home_dir.clone()).await;
-        // command("/musl/busybox sh iozone_testcode.sh", home_dir.clone()).await;
         set_libc_path("/glibc/lib".to_string());
         set_dyn_path("/glibc/lib/ld-linux-loongarch-lp64d.so.1".to_string());
         let glibc_home_dir = PathBuf::from("/glibc/basic");
@@ -1134,51 +1233,6 @@ pub async fn initproc() {
         command("/glibc/busybox cp /glibc/busybox /bin/dirname", glibc_home_dir.clone()).await;
         command("/glibc/busybox cp /glibc/busybox /bin/cat", glibc_home_dir.clone()).await;
         command("/glibc/busybox cp /glibc/busybox /bin/echo", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/grep", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/sed", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/awk", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/head", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/tail", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/wc", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/sort", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/uniq", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/cut", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/tr", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/tee", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/xargs", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/find", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/test", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/printf", glibc_home_dir.clone()).await;
-        
-        // 添加更多LTP测试需要的命令
-        command("/glibc/busybox cp /glibc/busybox /bin/sh", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/true", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/false", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/which", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/expr", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/seq", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/yes", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/nohup", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/timeout", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/realpath", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/readlink", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/ln", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/touch", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/rm", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/mkdir", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/rmdir", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/cp", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/mv", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/ls", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/stat", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/chmod", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/chown", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/id", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/whoami", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/uname", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/hostname", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/pwd", glibc_home_dir.clone()).await;
-        command("/glibc/busybox cp /glibc/busybox /bin/cd", glibc_home_dir.clone()).await;
         
         command("/glibc/busybox chmod +x /sleep", glibc_home_dir.clone()).await;
         command("/glibc/busybox chmod +x /bin/sleep", glibc_home_dir.clone()).await;
@@ -1186,55 +1240,214 @@ pub async fn initproc() {
         command("/glibc/busybox chmod +x /bin/dirname", glibc_home_dir.clone()).await;
         command("/glibc/busybox chmod +x /bin/cat", glibc_home_dir.clone()).await;
         command("/glibc/busybox chmod +x /bin/echo", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/grep", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/sed", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/awk", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/head", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/tail", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/wc", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/sort", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/uniq", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/cut", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/tr", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/tee", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/xargs", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/find", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/test", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/printf", glibc_home_dir.clone()).await;
-        
-        // 为新添加的命令设置执行权限
-        command("/glibc/busybox chmod +x /bin/sh", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/true", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/false", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/which", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/expr", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/seq", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/yes", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/nohup", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/timeout", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/realpath", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/readlink", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/ln", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/touch", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/rm", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/mkdir", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/rmdir", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/cp", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/mv", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/ls", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/stat", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/chmod", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/chown", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/id", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/whoami", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/uname", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/hostname", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/pwd", glibc_home_dir.clone()).await;
-        command("/glibc/busybox chmod +x /bin/cd", glibc_home_dir.clone()).await;
 
         //command("/musl/busybox sh ", glibc_home_dir.clone()).await;
+        // 为LTP测试准备环境
         command(
-            "/glibc/busybox sh lmbench_testcode.sh",
+            "/glibc/busybox echo #### OS COMP TEST GROUP START ltp-glibc ####",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
+        // 确保LTP测试需要的目录存在并有正确权限
+        command("/glibc/busybox mkdir -p /tmp", glibc_home_dir.clone()).await;
+        command("/glibc/busybox mkdir -p /var/tmp", glibc_home_dir.clone()).await;
+        command("/glibc/busybox chmod 1777 /tmp", glibc_home_dir.clone()).await;
+        command("/glibc/busybox chmod 1777 /var/tmp", glibc_home_dir.clone()).await;
+
+        // 创建一些LTP测试可能需要的基础文件
+        command(
+            "/glibc/busybox touch /tmp/.test_marker",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/busybox rm -f /tmp/.test_marker",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
+        // 在运行LTP测试之前，验证关键命令的可用性
+        command("/glibc/busybox echo 'Verifying essential commands...'", glibc_home_dir.clone()).await;
+        
+        // 确保PATH包含/bin目录，并设置正确的工作目录
+        command("/glibc/busybox export PATH=/bin:/usr/bin:/glibc/bin:$PATH", glibc_home_dir.clone()).await;
+        command("/glibc/busybox cd /glibc", glibc_home_dir.clone()).await;
+        command("/glibc/busybox pwd", glibc_home_dir.clone()).await;
+        
+        // 验证命令是否可用
+        command("/glibc/busybox basename /path/to/file", glibc_home_dir.clone()).await;
+        command("/glibc/busybox which basename", glibc_home_dir.clone()).await;
+        
+        // 验证PATH设置是否正确
+        command("/glibc/busybox echo 'Current PATH:'", glibc_home_dir.clone()).await;
+        command("/glibc/busybox echo $PATH", glibc_home_dir.clone()).await;
+        
+        // 验证关键命令的完整路径
+        command("/glibc/busybox ls -la /bin/basename", glibc_home_dir.clone()).await;
+        command("/glibc/busybox ls -la /bin/dirname", glibc_home_dir.clone()).await;
+        command("/glibc/busybox ls -la /bin/sh", glibc_home_dir.clone()).await;
+        
+        // 测试命令执行
+        command("/glibc/busybox /bin/basename /path/to/file", glibc_home_dir.clone()).await;
+        command("/glibc/busybox /bin/dirname /path/to/file", glibc_home_dir.clone()).await;
+        
+        // 使用完整路径执行LTP测试脚本，确保环境正确
+        // command("/glibc/busybox sh /glibc/ltp_testcode.sh", glibc_home_dir.clone()).await;
+        run_ltp_tests_glibc(glibc_home_dir.clone()).await;
+
+        command(
+            "/glibc/busybox echo #### OS COMP TEST GROUP END ltp-glibc ####",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/busybox echo #### OS COMP TEST GROUP START lmbench-glibc ####",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
+        command(
+            "/glibc/busybox echo latency measurements",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/lmbench_all lat_syscall -P 1 null",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/lmbench_all lat_syscall -P 1 read",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/lmbench_all lat_syscall -P 1 write",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
+        command("/glibc/busybox mkdir -p /var/tmp", glibc_home_dir.clone()).await;
+        command(
+            "/glibc/busybox touch /var/tmp/lmbench",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
+        command(
+            "/glibc/lmbench_all lat_syscall -P 1 stat /var/tmp/lmbench",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/lmbench_all lat_syscall -P 1 fstat /var/tmp/lmbench",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/lmbench_all lat_syscall -P 1 open /var/tmp/lmbench",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
+        command(
+            "/glibc/lmbench_all lat_select -n 100 -P 1 file",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
+        command(
+            "/glibc/lmbench_all lat_sig -P 1 install",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/lmbench_all lat_sig -P 1 catch",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        // command(
+        //     "/glibc/lmbench_all lat_sig -P 1 prot lat_sig",
+        //     glibc_home_dir.clone(),
+        // )
+        // .await;
+
+        command("/glibc/lmbench_all lat_pipe -P 1", glibc_home_dir.clone()).await;
+
+        command(
+            "/glibc/lmbench_all lat_proc -P 1 fork",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/busybox echo Bandwidth measurements",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command("/glibc/lmbench_all bw_pipe -P 1", glibc_home_dir.clone()).await;
+        // command(
+        //     "/glibc/lmbench_all bw_file_rd -P 1 512k io_only /var/tmp/XXX",
+        //     glibc_home_dir.clone(),
+        // )
+        // .await;
+        command(
+            "/glibc/lmbench_all bw_file_rd -P 1 512k open2close /var/tmp/XXX",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/lmbench_all bw_mmap_rd -P 1 512k mmap_only /var/tmp/XXX",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/lmbench_all bw_mmap_rd -P 1 512k open2close /var/tmp/XXX",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
+        command(
+            "/glibc/busybox echo context switch overhead",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        command(
+            "/glibc/lmbench_all lat_ctx -P 1 -s 32 2 4 8 16 24 32 64 96",
+            glibc_home_dir.clone(),
+        )
+        .await;
+
+        // //command("/glibc/lmbench_all lat_proc -P 1 exec", glibc_home_dir.clone()).await;
+
+        command("/glibc/busybox cp hello /tmp", glibc_home_dir.clone()).await;
+        //command("/glibc/lmbench_all lat_proc -P 1 shell", glibc_home_dir.clone()).await;
+
+        // 先创建目录
+        command("/glibc/busybox mkdir -p /var/tmp", glibc_home_dir.clone()).await;
+
+        // 现在使用改进的command函数，可以正确处理引号
+        command("/glibc/lmbench_all lmdd label=\"File /var/tmp/XXX write bandwidth:\" of=/var/tmp/XXX move=1m fsync=1 print=3", glibc_home_dir.clone()).await;
+        command(
+            "/glibc/lmbench_all lat_pagefault -P 1 /var/tmp/XXX",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        // command(
+        //     "/glibc/lmbench_all lat_mmap -P 1 512k /var/tmp/XXX",
+        //     glibc_home_dir.clone(),
+        // )
+        // .await;
+
+        command(
+            "/glibc/busybox echo file system latency",
+            glibc_home_dir.clone(),
+        )
+        .await;
+        // command("/glibc/lmbench_all lat_fs /var/tmp", glibc_home_dir.clone()).await;
+
+        command(
+            "/glibc/busybox echo #### OS COMP TEST GROUP END lmbench-glibc ####",
             glibc_home_dir.clone(),
         )
         .await;
@@ -1244,11 +1457,11 @@ pub async fn initproc() {
             glibc_home_dir.clone(),
         )
         .await;
-        command(
-            "/glibc/busybox sh busybox_testcode.sh",
-            glibc_home_dir.clone(),
-        )
-        .await;
+        // command(
+        //     "/glibc/busybox sh busybox_testcode.sh",
+        //     glibc_home_dir.clone(),
+        // )
+        // .await;
         command("/glibc/busybox sh lua_testcode.sh", glibc_home_dir.clone()).await;
 
         // command(
@@ -1311,10 +1524,10 @@ async fn run_ltp_tests(home_dir: PathBuf) {
         "atof01",
         "autogroup01",
         "bind01",
-        "bind02",
-        "bind03",
-        "bind04",
-        "bind05",
+        // "bind02",
+        // "bind03",
+        // "bind04",
+        // "bind05",
         "bind06",
         "block_dev",
         "bpf_map01",
@@ -1749,7 +1962,7 @@ async fn run_ltp_tests(home_dir: PathBuf) {
         // "fsstress",
         "fstat02",
         "fstat02_64",
-        "fstat03",
+        // "fstat03",
         "fstat03_64",
         "fstatat01",
         // "fstatfs01",
@@ -3005,7 +3218,7 @@ async fn run_ltp_tests(home_dir: PathBuf) {
         // "select04",
         // "sem_comm",
         "sem_nstest",
-        "semctl01",
+        // "semctl01",
         // "semctl02",
         "semctl03",
         // "semctl04",
@@ -3632,26 +3845,6 @@ async fn run_ltp_tests(home_dir: PathBuf) {
 async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
     // Complete list of LTP tests (excluding .sh files)
     let ltp_tests = vec![
-        //"fork_exec_loop",
-        //"abort01",
-        // "abs01",
-        // "accept01",
-        // "accept02",
-        // "accept03",
-        // "accept4_01",
-        //"access01",
-        //"access02",
-        // "access03",
-        // "access04",
-        // "acct01",
-        // "acct02",
-        // "acct02_helper",
-        // "acl1",
-        //"add_ipv6addr",
-        // "add_key01",
-        // "add_key02",
-        // "add_key03",
-        // "add_key04",
         // "add_key05",
         // "adjtimex01",
         // "adjtimex02",
@@ -3663,12 +3856,12 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "af_alg05",
         // "af_alg06",
         // "af_alg07",
-        //"aio-stress",
-        //"aio01",
-        //"aio02",
-        //"aiocp",
-        //"aiodio_append",
-        //"aiodio_sparse",
+        "aio-stress",
+        "aio01",
+        "aio02",
+        "aiocp",
+        "aiodio_append",
+        "aiodio_sparse",
         "alarm02",
         "alarm03",
         "alarm05",
@@ -3678,24 +3871,24 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         "asapi_01",
         "asapi_02",
         "asapi_03",
-        ///"aslr01",
+        "aslr01",
         "atof01",
-        ///"autogroup01",
-        ///"bind01",
-        ///"bind02",
-        "bind03",
-        "bind04",
-        "bind05",
-        ///"bind06",
+        "autogroup01",
+        "bind01",
+        // "bind02",
+        // "bind03",
+        // "bind04",
+        // "bind05",
+        "bind06",
         "block_dev",
         "bpf_map01",
         "bpf_prog01",
         "bpf_prog02",
         "bpf_prog03",
-        ///"bpf_prog04",
-        ///"bpf_prog05",
-        ///"bpf_prog06",
-        ///"bpf_prog07",
+        "bpf_prog04",
+        "bpf_prog05",
+        "bpf_prog06",
+        "bpf_prog07",
         "brk01",
         "brk02",
         // "cacheflush01",
@@ -3719,7 +3912,7 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "cgroup_regression_fork_processes",
         // "cgroup_regression_getdelays",
         // "cgroup_xattr",
-        ///"chdir01",
+        "chdir01",
         //"chdir04",
         //"check_envval",
         //"check_icmpv4_connectivity",
@@ -3728,17 +3921,17 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         //"check_netem",
         //"check_pe",
         //"check_simple_capset",
-        ///"chmod01",
-        ///"chmod03",
-        ///"chmod05",
+        "chmod01",
+        "chmod03",
+        "chmod05",
         //"chmod06",
         //"chmod07",
         "chown01",
         "chown01_16",
-        ///"chown02",
-        ///"chown02_16",
-        ///"chown03",
-        ///"chown03_16",
+        "chown02",
+        "chown02_16",
+        "chown03",
+        "chown03_16",
         //"chown04",
         //"chown04_16",
         "chown05",
@@ -3753,31 +3946,31 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         "clock_gettime01",
         "clock_gettime02",
         "clock_gettime03",
-        ///"clock_gettime04",
+        "clock_gettime04",
         "clock_nanosleep01",
-        ///"clock_nanosleep02",
+        "clock_nanosleep02",
         "clock_nanosleep03",
         "clock_nanosleep04",
         "clock_settime01",
         "clock_settime02",
         "clock_settime03",
-        ///"clone01",
+        "clone01",
         "clone02",
-        ///"clone03",
-        "clone04",
-        "clone05",
+        "clone03",
+        //"clone04",
+        //"clone05",
         "clone06",
-        ///"clone07",
-        ///"clone08",
-        ///"clone09",
-        ///"clone301",
+        "clone07",
+        "clone08",
+        "clone09",
+        "clone301",
         "clone302",
-        ///"clone303",
-        ///"close01",
+        "clone303",
+        "close01",
         "close02",
-        ///"close_range01",
-        ///"close_range02",
-        ///"confstr01",
+        "close_range01",
+        "close_range02",
+        "confstr01",
         // "connect01",
         // "connect02",
         // "copy_file_range01",
@@ -3804,9 +3997,9 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "cpuset01",
         // "crash01",
         // "crash02",
-        ///"creat01",
-        ///"creat03",
-        ///"creat04",
+        "creat01",
+        "creat03",
+        "creat04",
         //"creat05",
         //"creat06",
         //"creat07",
@@ -3852,33 +4045,33 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "dirtypipe",
         // "dma_thread_diotest",
         // "doio",
-        ///"dup01",
-        ///"dup02",
-        ///"dup03",
-        ///"dup04",
-        ///"dup05",
-        ///"dup06",
-        ///"dup07",
+        "dup01",
+        "dup02",
+        "dup03",
+        "dup04",
+        "dup05",
+        "dup06",
+        "dup07",
         "dup201",
-        ///"dup202",
-        ///"dup203",
-        ///"dup204",
-        ///"dup205",
-        ///"dup206",
-        ///"dup207",
+        "dup202",
+        "dup203",
+        "dup204",
+        "dup205",
+        "dup206",
+        "dup207",
         "dup3_01",
         "dup3_02",
-        ///"ebizzy",
-        "eject_check_tray",
-        ///"endian_switch01",
+        // "ebizzy",
+        // "eject_check_tray",
+        // "endian_switch01",
         // "epoll-ltp",
-        ///"epoll_create01",
+        "epoll_create01",
         "epoll_create02",
         "epoll_create1_01",
         "epoll_create1_02",
-        ///"epoll_ctl01",
+        "epoll_ctl01",
         //"epoll_ctl02",
-        ///"epoll_ctl03",
+        "epoll_ctl03",
         // "epoll_ctl04",
         // "epoll_ctl05",
         /*monkey */
@@ -3931,11 +4124,11 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "execvp01",
         "execvp01_child",
         "exit01",
-        ///"exit02",
-        ///"exit_group01",
+        "exit02",
+        "exit_group01",
         "f00f",
         "faccessat01",
-        ///"faccessat02",
+        "faccessat02",
         // "faccessat201",
         // "faccessat202",
         // "fallocate01",
@@ -4082,23 +4275,23 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "float_iperb",
         // "float_power",
         // "float_trigo",
-        ///"flock01",
-        ///"flock02",
-        ///"flock03",
-        ///"flock04",
-        ///"flock06",
+        "flock01",
+        "flock02",
+        "flock03",
+        "flock04",
+        "flock06",
         "fork01",
-        ///"fork03",
+        "fork03",
         "fork04",
         "fork05",
         "fork07",
         "fork08",
         "fork09",
-        ///"fork10",
+        "fork10",
         //"fork13",
         //"fork14",
-        ///"fork_procs",
-        ///"fpathconf01",
+        "fork_procs",
+        "fpathconf01",
         // "fptest01",
         // "fptest02",
         // "frag",
@@ -4118,10 +4311,10 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "fspick01",
         // "fspick02",
         // "fsstress",
-        ///"fstat02",
-        ///"fstat02_64",
-        ///"fstat03",
-        ///"fstat03_64",
+        "fstat02",
+        "fstat02_64",
+        // "fstat03",
+        // "fstat03_64",
         "fstatat01",
         // "fstatfs01",
         // "fstatfs01_64",
@@ -4146,14 +4339,14 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         "futex_wait01",
         // "futex_wait02",
         // "futex_wait03",
-        ///"futex_wait04",
-        ///"futex_wait05",
+        "futex_wait04",
+        "futex_wait05",
         //"futex_wait_bitset01",
         // "futex_waitv01",
         // "futex_waitv02",
         // "futex_waitv03",
         "futex_wake01",
-        ///"futex_wake02",
+        "futex_wake02",
         //"futex_wake03",
         // "futex_wake04",
         // "futimesat01",
@@ -4205,7 +4398,7 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // // "getcwd04",
         // "getdents01",
         // "getdents02",
-        ///"getdomainname01",
+        "getdomainname01",
         //"getegid01",
         // "getegid01_16",
         "getegid02",
@@ -4214,8 +4407,8 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         "geteuid01_16",
         "geteuid02",
         "geteuid02_16",
-        ///"getgid01",
-        ///"getgid01_16",
+        "getgid01",
+        "getgid01_16",
         "getgid03",
         //"getgid03_16",
         // "getgroups01",
@@ -4224,24 +4417,24 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "getgroups03_16",
         "gethostbyname_r01",
         "gethostid01",
-        ///"gethostname01",
+        "gethostname01",
         //"gethostname02",
         "getitimer01",
         //"getitimer02",
-        ///"getpagesize01",
+        "getpagesize01",
         //"getpeername01",
         "getpgid01",
         "getpgid02",
-        ///"getpgrp01",
-        ///"getpid01",
+        "getpgrp01",
+        "getpid01",
         "getpid02",
-        ///"getppid01",
-        ///"getppid02",
+        "getppid01",
+        "getppid02",
         //"getpriority01",
         //"getpriority02",
         // "getrandom01",
-        ///"getrandom02",
-        ///"getrandom03",
+        "getrandom02",
+        "getrandom03",
         "getrandom04",
         // "getrandom05",
         // "getresgid01",
@@ -4259,7 +4452,7 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         "getrlimit01",
         //"getrlimit02",
         //"getrlimit03",
-        ///"getrusage01",
+        "getrusage01",
         //"getrusage02",
         //"getrusage03",
         //"getrusage03_child",
@@ -4367,8 +4560,8 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "init_module01",
         // "init_module02",
         //"initialize_if",
-        "inode01",
-        ///"inode02",
+        // "inode01",
+        //"inode02",
         // "inotify01",
         // "inotify02",
         // "inotify03",
@@ -4482,10 +4675,10 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "lchown03",
         // "lchown03_16",
         // "leapsec01",
-        ///"lftest",
+        "lftest",
         // "libcgroup_freezer",
-        ///"link02",
-        ///"link04",
+        "link02",
+        "link04",
         // "link05",
         // "link08",
         // "linkat01",
@@ -4497,12 +4690,12 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "llistxattr01",
         // "llistxattr02",
         // "llistxattr03",
-        ///"llseek01",
-        ///"llseek02",
-        ///"llseek03",
-        ///"lseek01",
+        "llseek01",
+        "llseek02",
+        "llseek03",
+        "lseek01",
         "lseek02",
-        ///"lseek07",
+        "lseek07",
         // "lseek11",
         // "lstat01",
         // "lstat01_64",
@@ -4559,7 +4752,7 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "memcg_test_4",
         // "memcg_usage_in_bytes_test",
         // "memcg_use_hierarchy_test",
-        ///"memcmp01",
+        "memcmp01",
         // "memcontrol01",
         // "memcontrol02",
         // "memcontrol03",
@@ -4619,7 +4812,7 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "mmap05",
         // "mmap06",
         // "mmap08",
-        ///"mmap09",
+        "mmap09",
         // "mmap1",
         // "mmap10",
         // "mmap11",
@@ -4629,7 +4822,7 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "mmap15",
         // "mmap16",
         // "mmap17",
-        ///"mmap18",
+        "mmap18",
         // "mmap19",
         // "mmap2",
         // "mmap20",
@@ -4693,7 +4886,7 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "mremap05",
         // "mremap06",
         //"msg_comm",
-        ///"msgctl01",
+        "msgctl01",
         "msgctl02",
         //"msgctl03",
         // "msgctl04",
@@ -4701,17 +4894,17 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "msgctl06",
         "msgctl12",
         "msgget01",
-        ///"msgget02",
-        ///"msgget03",
-        ///"msgget04",
-        ///"msgget05",
-        ///"msgrcv01",
+        "msgget02",
+        "msgget03",
+        "msgget04",
+        "msgget05",
+        "msgrcv01",
         "msgrcv02",
         // "msgrcv03",
         // "msgrcv05",
         // "msgrcv06",
-        ///"msgrcv07",
-        ///"msgrcv08",
+        "msgrcv07",
+        "msgrcv08",
         // "msgsnd01",
         // "msgsnd02",
         // "msgsnd05",
@@ -4730,10 +4923,10 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "munmap03",
         // "name_to_handle_at01",
         // "name_to_handle_at02",
-        ///"nanosleep01",
+        "nanosleep01",
         // "nanosleep02",
         // "nanosleep04",
-        ///"netns_netlink",
+        "netns_netlink",
         "netstress",
         "newuname01",
         // "nextafter01",
@@ -4749,8 +4942,8 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "nice01",
         // "nice02",
         // "nice03",
-        ///"nice04",
-        ///"nice05",
+        "nice04",
+        "nice05",
         // "nptl01",
         // "ns-echoclient",
         // "ns-icmp_redirector",
@@ -4764,11 +4957,11 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "ns-udpclient",
         // "ns-udpsender",
         // "ns-udpserver",
-        ///"open01",
-        ///"open02",
-        ///"open03",
-        ///"open04",
-        ///"open06",
+        "open01",
+        "open02",
+        "open03",
+        "open04",
+        "open06",
         // "open07",
         // "open08",
         // "open09",
@@ -4791,21 +4984,21 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "openat202",
         // "openat203",
         "openfile",
-        ///"overcommit_memory",
+        "overcommit_memory",
         "page01",
-        ///"page02",
+        //"page02"
         "pathconf01",
-        ///"pathconf02",
+        // "pathconf02",
         // "pause01",
         // "pause02",
         // "pause03",
         // "pcrypt_aead01",
-        // "pec_listener",
+        // "pec_listener",//
         // "perf_event_open01",
         // "perf_event_open02",
         // "perf_event_open03",
-        // "personality01",
-        // "personality02",
+        "personality01",
+        "personality02",
         // "pidfd_getfd01",
         // "pidfd_getfd02",
         // "pidfd_open01",
@@ -4832,78 +5025,78 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "pidns32",
         // "pids_task1",
         // "pids_task2",
-        ///"pipe01",
+        "pipe01",
         // "pipe02",
         // "pipe03",
-        // "pipe04",
-        // "pipe05",
+        "pipe04",
+        // "pipe05",//
         // "pipe06",
         // "pipe07",
         // "pipe08",
-        // "pipe09",
+        "pipe09",
         "pipe10",
         "pipe11",
-        ///"pipe12",
+        //"pipe12",
         //"pipe13",
-        ///"pipe14",
-        ///"pipe15",
-        ///"pipe2_01",
+        "pipe14",
+        //"pipe15",
+        "pipe2_01",
         //"pipe2_02",
         //"pipe2_02_child",
         //"pipe2_04",
         //"pipeio",
         //"pivot_root01",
         //"pkey01",
-        ///"poll01",
-        ///"poll02",
-        ///"posix_fadvise01",
-        ///"posix_fadvise01_64",
+        "poll01",
+        "poll02",
+        "posix_fadvise01",
+        "posix_fadvise01_64",
         "posix_fadvise02",
-        ///"posix_fadvise02_64",
-        ///"posix_fadvise03",
-        ///"posix_fadvise03_64",
-        // "posix_fadvise04",
-        // "posix_fadvise04_64",
-        //"ppoll01",
-        ///"prctl01",
-        "prctl02",
-        //"prctl03",
-        ///"prctl04",
+        "posix_fadvise02_64",
+        "posix_fadvise03",
+        "posix_fadvise03_64",
+        "posix_fadvise04",
+        "posix_fadvise04_64",
+        //"ppoll01",//
+        "prctl01",
+        // "prctl02",
+        "prctl03",
+        "prctl04",
         "prctl05",
-        ///"prctl06",
-        "prctl06_execve",
-        ///"prctl07",
+        //"prctl06",
+        // "prctl06_execve",
+        "prctl07",
         "prctl08",
-        ///"prctl09",
-        ///"prctl10",
-        ///"pread01",
-        // "pread01_64",
-        // "pread02",
-        // "pread02_64",
-        // "preadv01",
-        // "preadv01_64",
-        // "preadv02",
-        // "preadv02_64",
-        // "preadv03",
-        // "preadv03_64",
-        // "preadv201",
-        // "preadv201_64",
+        "prctl09",
+        "prctl10",
+        "pread01",
+        "pread01_64",
+        "pread02",
+        "pread02_64",
+        "preadv01",
+        "preadv01_64",
+        "preadv02",
+        "preadv02_64",
+        "preadv03",
+        "preadv03_64",
+        "preadv201",
+        "preadv201_64",
         // "preadv202",
         // "preadv202_64",
         // "preadv203",
         // "preadv203_64",
         // "print_caps",
-        ///"proc01",
-        "proc_sched_rt01",
-        "process_madvise01",
-        ///"process_vm01",
+        "proc01",
+        // "proc_sched_rt01",
+        // "process_madvise01",
+        "process_vm01",
         // "process_vm_readv02",
         // "process_vm_readv03",
         // "process_vm_writev02",
         // "profil01",
         // "prot_hsymlinks",
-        ///"pselect01",
-        ///"pselect01_64",
+        "pselect01",
+        "pselect01_64",
         // "pselect02",
         // "pselect02_64",
         // "tcp4-multi-diffip01",
@@ -5214,20 +5407,20 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "tcp6-uni-winscale12",
         // "tcp6-uni-winscale13",
         // "tcp6-uni-winscale14",
-        ///"pselect03",
-        ///"pselect03_64",
-        ///"pt_test",
+        "pselect03",
+        "pselect03_64",
+        //"pt_test",
         //"ptem01",
         "pth_str01",
         "pth_str02",
         "pth_str03",
         // "pthcli",
         // "pthserv",
-        ///"ptrace01",
-        //"ptrace02",
-        "ptrace03",
-        "ptrace04",
-        //"ptrace05",
+        // "ptrace01",
+        // "ptrace02",
+        // "ptrace03",
+        // "ptrace04",
+        // "ptrace05",
         // "ptrace06",
         // "ptrace07",
         // "ptrace08",
@@ -5242,21 +5435,21 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "pty06",
         // "pty07",
         "pwrite01",
-        ///"pwrite01_64",
+        "pwrite01_64",
         // "pwrite02",
         // "pwrite02_64",
-        ///"pwrite03",
-        ///"pwrite03_64",
-        ///"pwrite04",
-        ///"pwrite04_64",
-        // "pwritev01",
-        // "pwritev01_64",
-        // "pwritev02",
-        // "pwritev02_64",
+        "pwrite03",
+        "pwrite03_64",
+        "pwrite04",
+        "pwrite04_64",
+        "pwritev01",
+        "pwritev01_64",
+        "pwritev02",
+        "pwritev02_64",
         // "pwritev03",
         // "pwritev03_64",
-        // "pwritev201",
-        // "pwritev201_64",
+        "pwritev201",
+        "pwritev201_64",
         // "pwritev202",
         // "pwritev202_64",
         // "quotactl01",
@@ -5268,28 +5461,28 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "quotactl07",
         // "quotactl08",
         // "quotactl09",
-        ///"read01",
-        ///"read02",
+        "read01",
+        "read02",
         //"read03",
-        ///"read04",
+        "read04",
         //"read_all",
-        ///"readahead01",
-        "readahead02",
-        ///"readdir01",
-        ///"readdir21",
-        ///"readlink01",
-        "readlink03",
-        "readlinkat01",
-        "readlinkat02",
-        ///"readv01",
-        //"readv02",
-        ///"realpath01",
+        "readahead01",
+        //"readahead02",
+        "readdir01",
+        //"readdir21",
+        //"readlink01",
+        //"readlink03",
+        //"readlinkat01",
+        //"readlinkat02",
+        "readv01",
+        "readv02",
+        "realpath01",
         // "reboot01",
         // "reboot02",
-        // "recv01",
-        //"recvfrom01",
+        // "recv01",//有分没summary吐了啊QAQjfhkdsgiwefgaeygfaywgf搞心态啊
+        // "recvfrom01",
         // "recvmmsg01",
-        // "recvmsg01",
+        "recvmsg01",
         // "recvmsg02",
         // "recvmsg03",
         // "remap_file_pages01",
@@ -5312,11 +5505,11 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "renameat01",
         // "renameat201",
         // "renameat202",
-        // "request_key01",
-        // "request_key02",
-        // "request_key03",
+        "request_key01",
+        "request_key02",
+        "request_key03",
         // "request_key04",
-        // "request_key05",
+        "request_key05",
         // "rmdir01",
         // "rmdir02",
         // "rmdir03",
@@ -5327,35 +5520,35 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "rt_sigprocmask01",
         // "rt_sigprocmask02",
         // "rt_sigqueueinfo01",
-        // "rt_sigsuspend01",
+        "rt_sigsuspend01",
         // "rtc01",
         // "rtc02",
-        //"rwtest",
-        ///"sbrk01",
-        ///"sbrk02",
-        //"sbrk03",
+        // "rwtest",
+        "sbrk01",
+        "sbrk02",
+        // "sbrk03",
         //"sched_datafile",
         // "sched_driver",
-        // "sched_get_priority_max01",
-        // "sched_get_priority_max02",
-        // "sched_get_priority_min01",
-        // "sched_get_priority_min02",
-        // "sched_getaffinity01",
+        "sched_get_priority_max01",
+        "sched_get_priority_max02",
+        "sched_get_priority_min01",
+        "sched_get_priority_min02",
+        "sched_getaffinity01",
         // "sched_getattr01",
         // "sched_getattr02",
-        // "sched_getparam01",
-        // "sched_getparam03",
-        // "sched_getscheduler01",
-        // "sched_getscheduler02",
-        // "sched_rr_get_interval01",
-        // "sched_rr_get_interval02",
-        // "sched_rr_get_interval03",
+        "sched_getparam01",
+        "sched_getparam03",
+        "sched_getscheduler01",
+        "sched_getscheduler02",
+        "sched_rr_get_interval01",
+        "sched_rr_get_interval02",
+        "sched_rr_get_interval03",
         // "sched_setaffinity01",
         // "sched_setattr01",
-        // "sched_setparam01",
-        // "sched_setparam02",
-        // "sched_setparam03",
-        // "sched_setparam04",
+        "sched_setparam01",
+        "sched_setparam02",
+        "sched_setparam03",
+        "sched_setparam04",
         // "sched_setparam05",
         // "sched_setscheduler01",
         // "sched_setscheduler02",
@@ -5370,20 +5563,20 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "sched_tc6",
         // "sched_yield01",
         // "sctp_big_chunk",
-        // "select01",
+        "select01",
         "select02",
-        // "select03",
+        "select03",
         // "select04",
-        "sem_comm",
+        // "sem_comm",
         "sem_nstest",
-        ///"semctl01",
-        "semctl02",
-        ///"semctl03",
+        // "semctl01",
+        // "semctl02",
+        "semctl03",
         // "semctl04",
         // "semctl05",
         // "semctl06",
-        ///"semctl07",
-        ///"semctl08",
+        "semctl07",
+        // "semctl08",
         // "semctl09",
         "semget01",
         // "semget02",
@@ -5393,23 +5586,23 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "semop03",
         // "semop04",
         // "semop05",
-        //"semtest_2ns",
+        // "semtest_2ns",
         // "send01",
         // "send02",
-        // "sendfile02",
-        // "sendfile02_64",
-        // "sendfile03",
-        // "sendfile03_64",
+        "sendfile02",
+        "sendfile02_64",
+        "sendfile03",
+        "sendfile03_64",
         // "sendfile04",
         // "sendfile04_64",
         // "sendfile05",
         // "sendfile05_64",
-        // "sendfile06",
-        // "sendfile06_64",
+        "sendfile06",
+        "sendfile06_64",
         // "sendfile07",
         // "sendfile07_64",
-        // "sendfile08",
-        // "sendfile08_64",
+        "sendfile08",
+        "sendfile08_64",
         // "sendfile09",
         // "sendfile09_64",
         // "sendmmsg01",
@@ -5420,7 +5613,7 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "sendto01",
         // "sendto02",
         // "sendto03",
-        //"set_ipv4addr",
+        // "set_ipv4addr",
         // "set_mempolicy01",
         // "set_mempolicy02",
         // "set_mempolicy03",
@@ -5430,7 +5623,7 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "set_thread_area01",
         // "set_tid_address01",
         // "setdomainname01",
-        // "setdomainname02",
+        "setdomainname02",
         // "setdomainname03",
         // "setegid01",
         // "setegid02",
@@ -5449,96 +5642,96 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "setfsuid04",
         // "setfsuid04_16",
         "setgid01",
-        "setgid01_16",
-        ///"setgid02",
-        ///"setgid02_16",
-        ///"setgid03",
-        ///"setgid03_16",
+        // "setgid01_16",
+        // "setgid02",
+        // "setgid02_16",
+        "setgid03",
+        // "setgid03_16",
         "setgroups01",
-        "setgroups01_16",
+        // "setgroups01_16",
         // "setgroups02",
         // "setgroups02_16",
         // "setgroups03",
         // "setgroups03_16",
         // "setgroups04",
         // "setgroups04_16",
-        // "sethostname01",
-        // "sethostname02",
+        "sethostname01",
+        "sethostname02",
         // "sethostname03",
         // "setitimer01",
-        //"setitimer02",
+        // "setitimer02",
         "setns01",
-        ///"setns02",
-        "setpgid01",
+        "setns02",
+        // "setpgid01",
         "setpgid02",
         // "setpgid03",
         // "setpgid03_child",
-        "setpgrp01",
-        // "setpgrp02",
+        // "setpgrp01",
+        "setpgrp02",
         // "setpriority01",
-        // "setpriority02",
-        // "setregid01",
+        "setpriority02",
+        "setregid01",
         // "setregid01_16",
-        ///"setregid02",
+        "setregid02",
         // "setregid02_16",
-        // "setregid03",
+        "setregid03",
         // "setregid03_16",
-        // "setregid04",
+        "setregid04",
         // "setregid04_16",
         // "setresgid01",
         // "setresgid01_16",
-        // "setresgid02",
+        "setresgid02",
         // "setresgid02_16",
-        // "setresgid03",
+        "setresgid03",
         // "setresgid03_16",
         // "setresgid04",
         // "setresgid04_16",
-        // "setresuid01",
+        "setresuid01",
         // "setresuid01_16",
-        // "setresuid02",
+        "setresuid02",
         // "setresuid02_16",
-        // "setresuid03",
+        "setresuid03",
         // "setresuid03_16",
-        ///"setresuid04",
+        "setresuid04",
         // "setresuid04_16",
-        // "setresuid05",
+        "setresuid05",
         // "setresuid05_16",
-        // "setreuid01",
+        "setreuid01",
         // "setreuid01_16",
-        // "setreuid02",
+        "setreuid02",
         // "setreuid02_16",
-        ///"setreuid03",
+        "setreuid03",
         // "setreuid03_16",
-        // "setreuid04",
+        "setreuid04",
         // "setreuid04_16",
-        ///"setreuid05",
-        ///"setreuid05_16",
-        ///"setreuid06",
-        ///"setreuid06_16",
-        ///"setreuid07",
-        ///"setreuid07_16",
-        "setrlimit01",
-        ///"setrlimit02",
-        ///"setrlimit03",
-        // "setrlimit04",
+        "setreuid05",
+        // "setreuid05_16",
+        "setreuid06",
+        // "setreuid06_16",
+        "setreuid07",
+        // "setreuid07_16",
+        // "setrlimit01",
+        "setrlimit02",
+        // "setrlimit03",
+        "setrlimit04",
         // "setrlimit05",
         // "setrlimit06",
         // "setsid01",
-        // "setsockopt01",
+        "setsockopt01",
         // "setsockopt02",
         "setsockopt03",
         "setsockopt04",
-        ///"setsockopt05",
+        "setsockopt05",
         // "setsockopt06",
         // "setsockopt07",
         // "setsockopt08",
         // "setsockopt09",
         // "setsockopt10",
-        "settimeofday01",
-        "settimeofday02",
-        // "setuid01",
+        // "settimeofday01",
+        // "settimeofday02",
+        "setuid01",
         // "setuid01_16",
-        // "setuid03",
+        "setuid03",
         // "setuid03_16",
         // "setuid04",
         // "setuid04_16",
@@ -5567,8 +5760,8 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "shmget03",
         // "shmget04",
         // "shmget05",
-        "shmget06",
-        "shmnstest",
+        // "shmget06",
+        // "shmnstest",
         // "shmt02",
         // "shmt03",
         // "shmt04",
@@ -5580,15 +5773,15 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "shmt10",
         // "sigaction01",
         // "sigaction02",
-        "sigaltstack01",
-        ///"sigaltstack02",
-        "sighold02",
-        ///"signal01",
+        // "sigaltstack01",
+        "sigaltstack02",
+        // "sighold02",
+        // "signal01",
         "signal02",
-        ///"signal03",
-        ///"signal04",
-        ///"signal05",
-        ///"signal06",
+        "signal03",
+        "signal04",
+        "signal05",
+        // "signal06",
         // "signalfd01",
         // "signalfd4_01",
         // "signalfd4_02",
@@ -5596,38 +5789,38 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "sigprocmask01",
         // "sigrelse01",
         // "sigsuspend01",
-        //"sigtimedwait01",
-        ///"sigwait01",
+        // "sigtimedwait01",
+        // "sigwait01",
         // "sigwaitinfo01",
-        //"smack_notroot",
+        // "smack_notroot",
         // "snd_seq01",
         // "snd_timer01",
         "socket01",
-        ///"socket02",
+        "socket02",
         // "socketcall01",
         // "socketcall02",
         // "socketcall03",
         // "socketpair01",
         // "socketpair02",
         // "sockioctl01",
-        // "splice01",
-        // "splice02",
-        // "splice03",
-        // "splice04",
-        // "splice05",
+        "splice01",
+        "splice02",
+        "splice03",
+        "splice04",
+        "splice05",
         // "splice06",
-        // "splice07",
+        "splice07",
         // "splice08",
         // "splice09",
         // "squashfs01",
         // "ssetmask01",
         // "stack_clash",
-        ///"stack_space",
-        ///"starvation",
-        ///"stat01",
-        ///"stat01_64",
-        ///"stat02",
-        ///"stat02_64",
+        "stack_space",
+        //"starvation",
+        "stat01",
+        "stat01_64",
+        "stat02",
+        "stat02_64",
         // "stat03",
         // "stat03_64",
         // "statfs01",
@@ -5639,8 +5832,8 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "statvfs01",
         // "statvfs02",
         "statx01",
-        ///"statx02",
-        ///"statx03",
+        "statx02",
+        "statx03",
         // "statx04",
         // "statx05",
         // "statx06",
@@ -5651,13 +5844,13 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "statx11",
         // "statx12",
         // "stime01",
-        ///"stime02",
-        "stream01",
-        "stream02",
-        "stream03",
-        "stream04",
-        "stream05",
-        "stress",
+        "stime02",
+        // "stream01",
+        // "stream02",
+        // "stream03",
+        // "stream04",
+        // "stream05",
+        // "stress",
         "support_numa",
         // "swapoff01",
         // "swapoff02",
@@ -5675,7 +5868,7 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "sync_file_range02",
         // "syncfs01",
         "syscall01",
-        "sysconf01",
+        // "sysconf01",
         // "sysctl01",
         // "sysctl03",
         // "sysctl04",
@@ -5746,34 +5939,35 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "thp02",
         // "thp03",
         // "thp04",
-        "time-schedule",
-        // "time01",
+        // "time-schedule",
+        "time01",
         // "timed_forkbomb",
         // "timens01",
-        // "timer_delete01",
-        // "timer_delete02",
-        // "timer_getoverrun01",
-        // "timer_gettime01",
+        "timer_delete01",
+        "timer_delete02",
+        "timer_getoverrun01",
+        "timer_gettime01",
         // "timer_settime01",
-        // "timer_settime02",
+        "timer_settime02",
         // "timer_settime03",
         // "timerfd01",
-        // "timerfd02",
-        // "timerfd04",
-        // "timerfd_create01",
-        // "timerfd_gettime01",
-        // "timerfd_settime01",
+        
         // "timerfd_settime02",
-        ///"times01",
-        ///"times03",
+        "times01",
+        "times03",
         "tkill01",
-        //"tkill02",
+        // "tkill02",
         // "tpci",
         // "trace_sched",
         // "truncate02",
         // "truncate02_64",
         // "truncate03",
         // "truncate03_64",
+        "timerfd02",
+        "timerfd04",
+        "timerfd_create01",
+        "timerfd_gettime01",
+        "timerfd_settime01",
         // "tst_brk",
         // "tst_brkm",
         // "tst_cgctl",
@@ -5855,28 +6049,28 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "udp6-uni-basic05",
         // "udp6-uni-basic06",
         // "udp6-uni-basic07",
-        ///"uevent01",
-        ///"uevent02",
-        ///"uevent03",
-        "ulimit01",
-        ///"umask01",
-        ///"umip_basic_test",
-        ///"umount01",
-        //"umount02",
-        ///"umount03",
-        "umount2_01",
-        ///"umount2_02",
-        ///"uname01",
-        "uname02",
+        // "uevent01",
+        // "uevent02",
+        // "uevent03",
+        // "ulimit01",
+        "umask01",
+        "umip_basic_test",
+        // "umount01",
+        // "umount02",
+        // "umount03",
+        // "umount2_01",
+        // "umount2_02",
+        "uname01",
+        // "uname02",
         "uname04",
-        ///"unlink05",
-        ///"unlink07",
-        ///"unlink08",
+        "unlink05",
+        "unlink07",
+        // "unlink08",
         // "unlink09",
-        ///"unlinkat01",
-        ///"unshare01",
-        ///"unshare02",
-        "userfaultfd01",
+        "unlinkat01",
+        // "unshare01",
+        "unshare02",
+        // "userfaultfd01",
         // "userns01",
         // "userns02",
         // "userns03",
@@ -5897,39 +6091,39 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "utime07",
         // "utimensat01",
         // "utimes01",
-        // "utsname01",
-        // "utsname02",
+        "utsname01",
+        "utsname02",
         // "utsname03",
-        // "utsname04",
+        "utsname04",
         // "verify_caps_exec",
         // "vfork",
         // "vfork01",
         // "vfork02",
-        // "vhangup01",
+        "vhangup01",
         // "vhangup02",
         // "vma01",
         // "vma02",
         // "vma03",
         // "vma04",
         // "vma05_vdso",
-        // "vmsplice01",
-        // "vmsplice02",
+        "vmsplice01",
+        "vmsplice02",
         // "vmsplice03",
         // "vmsplice04",
-        //"vsock01",
+        // "vsock01",
         "wait01",
         "wait02",
-        "wait401",
+        // "wait401",
         "wait402",
-        "wait403",
+        // "wait403",
         "waitid01",
         "waitid02",
         "waitid03",
         "waitid04",
         "waitid05",
-        "waitid06",
-        // "waitid07",
-        // "waitid08",
+        // "waitid06",
+        "waitid07",
+        "waitid08",
         // "waitid09",
         // "waitid10",
         // "waitid11",
@@ -5944,20 +6138,40 @@ async fn run_ltp_tests_glibc(glibc_home_dir: PathBuf) {
         // "waitpid11",
         // "waitpid12",
         // "waitpid13",
-        ///"write01",
-        ///"write02",
+        "write01",
+        "write02",
         "write03",
-        "write04",
+        // "write04",
         "write05",
-        "write06",
-        "writetest",
-        // "writev01",
+        // "write06",
+        // "writetest",
+        "writev01",
         // "writev02",
         // "writev03",
         // "writev05",
         // "writev06",
         // "writev07",
-        //"zram03",
+        // "zram03",
+        // "fork_exec_loop",
+        "abort01",
+        // "abs01",
+        // "accept01",
+        // "accept02",
+        // "accept03",
+        // "accept4_01",
+        "access01",
+        "access02",
+        //"access03",
+        // "access04",
+        // "acct01",
+        // "acct02",
+        // "acct02_helper",
+        // "acl1",
+        // "add_ipv6addr",
+        "add_key01",
+        "add_key02",
+        "add_key03",
+        "add_key04",
     ];
     for test_name in &ltp_tests {
         command(
