@@ -157,7 +157,7 @@ impl<'a> File {
     pub fn file_type(&self) -> VfsResult<FileType> {
         let mut stat = Stat::default();
         self.inner.stat(&mut stat)?;
-        Ok(stat.mode.into())
+        Ok(FileType::from(stat.mode))
     }
 
     pub fn getdents(&self, buffer: &mut [u8]) -> Result<usize, Errno> {
