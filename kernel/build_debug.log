@@ -1,0 +1,32 @@
+[1755662592] === Build script started ===
+[1755662592] BOARD: qemu
+[1755662592] CARGO_CFG_TARGET_ARCH: loongarch64
+[1755662592] CARGO_CFG_DRIVER: NOT_SET
+[1755662592] RUSTFLAGS: NOT_SET
+[1755662592] Parsed drivers: []
+[1755662592] Writing module config for drivers: []
+[1755662592] Generated drivers.rs at: "/mnt/monkeyos/target/loongarch64-unknown-linux-musl/debug/build/kernel-925988f64db8c618/out/drivers.rs"
+[1755662592] Generating linker script for board: qemu
+[1755662592] Architecture: loongarch64
+[1755662592] Platform: qemu
+[1755662592] Linker script filename: linker_loongarch64_qemu.lds
+[1755662592] Output arch: loongarch64
+[1755662592] Kernel base: 0x9000000080000000
+[1755662592] Generated linker script: linker_loongarch64_qemu.lds
+[1755662592] === Build script completed ===
+[1755662594] === Build script started ===
+[1755662594] BOARD: qemu
+[1755662594] CARGO_CFG_TARGET_ARCH: loongarch64
+[1755662594] CARGO_CFG_DRIVER: NOT_SET
+[1755662594] RUSTFLAGS: NOT_SET
+[1755662594] Parsed drivers: []
+[1755662594] Writing module config for drivers: []
+[1755662594] Generated drivers.rs at: "/mnt/monkeyos/target/loongarch64-unknown-linux-musl/debug/build/kernel-925988f64db8c618/out/drivers.rs"
+[1755662594] Generating linker script for board: qemu
+[1755662594] Architecture: loongarch64
+[1755662594] Platform: qemu
+[1755662594] Linker script filename: linker_loongarch64_qemu.lds
+[1755662594] Output arch: loongarch64
+[1755662594] Kernel base: 0x9000000080000000
+[1755662595] Generated linker script: linker_loongarch64_qemu.lds
+[1755662595] === Build script completed ===

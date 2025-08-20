@@ -128,9 +128,28 @@ impl UserTask {
             robust_list_head: 0,            // 初始化为 0
             robust_list_len: 0,             // 初始化为 0
         });
+        info!("ThreadControlBlock created for task {}", task_id);
+
+        info!("allocating page table for task {}", task_id);
+        let page_table = Arc::new(PageTableWrapper::alloc());
+        
+        // 验证页表根地址是否有效
+        let root_addr = page_table.root();
+        if root_addr.raw() == 0 {
+            panic!("Invalid page table root address: null pointer");
+        }
+        
+        // 更宽松的地址范围检查，适应不同的内存布局
+        if root_addr.raw() > 0xFFFFFFFFFFFF {
+            warn!("Suspicious page table root address: {:#x}", root_addr.raw());
+        }
+        
+        info!("page table allocated for task {} with root addr {:#x}", task_id, root_addr.raw());
+        
+        info!("creating UserTask struct for task {}", task_id);
 
         let task = Arc::new(Self {
-            page_table: Arc::new(PageTableWrapper::alloc()),
+            page_table,
             task_id,
             process_id: task_id,
             parent: RwLock::new(parent),

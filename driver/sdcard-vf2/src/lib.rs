@@ -153,7 +153,7 @@ impl BlkDriver for Vf2SdCardDriver {
     fn capacity(&self) -> usize {
         // 返回 SD 卡容量，这里返回一个默认值
         // 实际实现中应该从 SD 卡的 CSD 寄存器读取容量信息
-        0
+        64*1024*1024*1024
     }
 }
 

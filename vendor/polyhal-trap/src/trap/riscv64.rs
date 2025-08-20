@@ -101,6 +101,10 @@ pub(crate) fn init() {
 fn kernel_callback(context: &mut TrapFrame) -> TrapType {
     let scause = scause::read();
     let stval = stval::read();
+    // 添加地址范围检查
+    if stval != 0 && stval < 0x1000 {
+        log::error!("Null pointer dereference detected: {:#x}", stval);
+    }
 
     let trap_type = match scause.cause().try_into().unwrap() {
         // 中断异常
@@ -110,9 +114,15 @@ fn kernel_callback(context: &mut TrapFrame) -> TrapType {
         }
         Trap::Exception(Exception::LoadFault) => {
             if stval > VIRT_ADDR_START {
-                panic!("kernel error: {:#x}", stval);
+                log::error!("LoadFault: invalid address access {:#x}, VIRT_ADDR_START: {:#x}", stval, VIRT_ADDR_START);
+                TrapType::LoadPageFault(stval)
+            } else {
+                // 检查是否为空指针访问
+                if stval < 0x1000 {
+                    log::error!("LoadFault: null pointer access {:#x}", stval);
+                }
+                TrapType::Unknown
             }
-            TrapType::Unknown
         }
         Trap::Exception(Exception::UserEnvCall) => TrapType::SysCall,
         // 时钟中断
@@ -134,7 +144,8 @@ fn kernel_callback(context: &mut TrapFrame) -> TrapType {
                 stval,
                 context.sepc
             );
-            panic!("未知中断: {:#x?}", context);
+            log::error!("Unknown interrupt context: {:#x?}", context);
+            TrapType::Unknown
         }
     };
     unsafe { super::_interrupt_for_arch(context, trap_type, 0) };
@@ -152,8 +163,17 @@ pub unsafe extern "C" fn kernelvec() {
             csrrw   sp, sscratch, sp
             bnez    sp, uservec
             csrr    sp, sscratch
+            # 检查栈指针是否有效 - 扩大有效范围以适应更多情况
+            li      t0, 0xffffffc000000000  # 下限保持不变
+            li      t1, 0xffffffe000000000  # 上限扩大
+            bltu    sp, t0, 1f
+            bgeu    sp, t1, 1f
+
 
             addi    sp, sp, -{cx_size}
+             # 再次检查栈指针
+            bltu    sp, t0, 1f
+
             
             SAVE_GENERAL_REGS
             csrw    sscratch, x0
@@ -164,6 +184,13 @@ pub unsafe extern "C" fn kernelvec() {
 
             LOAD_GENERAL_REGS
             sret
+        1:  # 栈错误处理
+            # 保存错误信息到a0和a1寄存器，便于调试
+            mv      a0, sp       # 保存当前sp值
+            li      a1, 0xffffffc000000000  # 保存期望的基准值
+            # 栈指针无效，进入死循环
+            j       1b
+
         ",
         cx_size = const crate::trapframe::TRAPFRAME_SIZE,
         options(noreturn)

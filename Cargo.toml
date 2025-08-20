@@ -59,8 +59,8 @@ fdt-parser = { version = "0.4.12" }
 syscalls = { git = "https://github.com/jasonwhite/syscalls.git", default-features = false }
 
 [patch.crates-io]
-# polyhal = { path = "../polyhal/polyhal" }
+polyhal = { path = "vendor/polyhal" }
 polyhal-boot = { path = "vendor/polyhal-boot" }
-# polyhal-trap = { path = "../polyhal/polyhal-trap" }
+polyhal-trap = { path = "vendor/polyhal-trap" }
 [patch."https://github.com/Azure-stars/lwext4_rust.git"]
 lwext4_rust = { path = "vendor/lwext4_rust" }

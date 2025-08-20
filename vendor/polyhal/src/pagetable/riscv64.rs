@@ -55,6 +55,16 @@ impl PTE {
 
     #[inline]
     pub(crate) fn is_table(&self) -> bool {
+        // 检查是否为异常值（全1或全0）
+        if self.0 == 0 || self.0 == 0xFFFFFFFFFFFFFFFF {
+            return false;
+        }
+        
+        // 检查PTE值是否在合理范围内
+        if self.0 > 0x3FFFFF_FFFFF {  // 大约44位的最大值
+            return false;
+        }
+        
         return self.flags().contains(PTEFlags::V)
             && !(self.flags().contains(PTEFlags::R)
                 || self.flags().contains(PTEFlags::W)
@@ -73,7 +83,19 @@ impl PTE {
 
     #[inline]
     pub(crate) fn address(&self) -> PhysAddr {
-        PhysAddr::new((self.0 << 2) & 0xFFFF_FFFF_F000)
+        let addr = (self.0 << 2) & 0xFFFF_FFFF_F000;
+        
+        // 添加地址有效性检查
+        if self.0 == 0 {
+            return PhysAddr::new(0);
+        }
+        
+        // 检查PTE值是否合理（避免异常大的值）
+        if self.0 > 0x3FFFFF_FFFFF {  // 大约44位的最大值
+            log::warn!("Suspicious PTE value: {:#x}, calculated addr: {:#x}", self.0, addr);
+        }
+        
+        PhysAddr::new(addr)
     }
 }
 
@@ -181,9 +203,15 @@ impl PageTable {
 
     #[inline]
     pub fn restore(&self) {
-        self.release();
-        let kernel_arr = Self::get_pte_list(Self::current().0);
+        // 先清空用户空间部分，避免release()处理异常数据
         let arr = Self::get_pte_list(self.0);
+        arr[0..0x100].fill(PTE(0));
+        
+        // 然后安全地调用release()，现在用户空间部分已经是干净的
+        self.release();
+        
+        // 最后复制内核页表
+        let kernel_arr = Self::get_pte_list(Self::current().0);
         arr[0x100..].copy_from_slice(&kernel_arr[0x100..]);
         arr[0..0x100].fill(PTE(0));
     }

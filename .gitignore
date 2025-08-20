@@ -24,3 +24,8 @@ mount
 alpine-linux-riscv64-ext4fs.img
 sdcard-la-git.img
 sdcard-rv-git.img
+vf2/output.dts
+vf2/Monkey.itb
+sdcard-la-git.img
+sdcard-rv-git.img
+kernel-vf2
