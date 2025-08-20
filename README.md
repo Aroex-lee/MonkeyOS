@@ -7,6 +7,8 @@
   <img src="./assets/tju_130_title.png" alt="logo" height="70" style="margin-left: 20px;" />
 </div>
 
+> 😍本分支更新于8/20 2025，增加了现场赛实现的代码，以及文档😘
+
 > 该操作系统内核基于[ByteOS](https://github.com/Byte-OS/ByteOS)进行二次开发，感谢河南科技大学在ByteOS项目中展现出的开源精神与卓越贡献，为开源操作系统的发展注入了宝贵力量。
 
 ## 🎯 项目介绍
@@ -17,9 +19,11 @@ MonkeyOS做出的改进主要包括：
 - 多C标准库的动态支持
 - 系统调用的进一步增添、完善
 - 修复、完善原内核存在的问题，适配赛事测试样例
+- 适配并完善ltp测试要求的功能
 
 ## 📕 项目文档
-Monkey初赛技术文档在"./doc"目录下存储
+Monkey决赛文档在"./doc"目录下存储
+Monkey现场赛文档同样在"./doc"目录下存储
 
 PPT与视频见网盘：天津大学_Moncake
 链接: https://pan.baidu.com/s/118UkAn8sVSEzRdByz9EfxQ 提取码: 1895

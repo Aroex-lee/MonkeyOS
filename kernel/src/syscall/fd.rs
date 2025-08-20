@@ -127,7 +127,7 @@ impl UserTaskContainer {
         );
         let flags = OpenFlags::from_bits_truncate(flags);
         let flags = if flags.bits() == 0o0 {
-            log::error!("sys_openat: [TASK-{}] 检测到 flags=0o0，自动改为 0o2 (O_RDWR)", self.tid);
+            // log::error!("sys_openat: [TASK-{}] 检测到 flags=0o0，自动改为 0o2 (O_RDWR)", self.tid);
             OpenFlags::O_RDWR
         } else {
             flags
