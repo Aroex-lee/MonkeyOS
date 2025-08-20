@@ -30,3 +30,67 @@
 [1755662594] Kernel base: 0x9000000080000000
 [1755662595] Generated linker script: linker_loongarch64_qemu.lds
 [1755662595] === Build script completed ===
+[1755678996] === Build script started ===
+[1755678996] BOARD: qemu
+[1755678996] CARGO_CFG_TARGET_ARCH: loongarch64
+[1755678996] CARGO_CFG_DRIVER: NOT_SET
+[1755678996] RUSTFLAGS: NOT_SET
+[1755678996] Parsed drivers: []
+[1755678996] Writing module config for drivers: []
+[1755678996] Generated drivers.rs at: "/mnt/monkeyos/target/loongarch64-unknown-linux-musl/debug/build/kernel-925988f64db8c618/out/drivers.rs"
+[1755678996] Generating linker script for board: qemu
+[1755678996] Architecture: loongarch64
+[1755678996] Platform: qemu
+[1755678996] Linker script filename: linker_loongarch64_qemu.lds
+[1755678996] Output arch: loongarch64
+[1755678996] Kernel base: 0x9000000080000000
+[1755678996] Generated linker script: linker_loongarch64_qemu.lds
+[1755678996] === Build script completed ===
+[1755679005] === Build script started ===
+[1755679005] BOARD: qemu
+[1755679005] CARGO_CFG_TARGET_ARCH: loongarch64
+[1755679005] CARGO_CFG_DRIVER: NOT_SET
+[1755679005] RUSTFLAGS: NOT_SET
+[1755679005] Parsed drivers: []
+[1755679005] Writing module config for drivers: []
+[1755679005] Generated drivers.rs at: "/mnt/monkeyos/target/loongarch64-unknown-linux-musl/debug/build/kernel-925988f64db8c618/out/drivers.rs"
+[1755679005] Generating linker script for board: qemu
+[1755679005] Architecture: loongarch64
+[1755679005] Platform: qemu
+[1755679005] Linker script filename: linker_loongarch64_qemu.lds
+[1755679005] Output arch: loongarch64
+[1755679005] Kernel base: 0x9000000080000000
+[1755679005] Generated linker script: linker_loongarch64_qemu.lds
+[1755679005] === Build script completed ===
+[1755679210] === Build script started ===
+[1755679210] BOARD: visionfive2
+[1755679210] CARGO_CFG_TARGET_ARCH: riscv64
+[1755679210] CARGO_CFG_DRIVER: sdcard-vf2
+[1755679210] RUSTFLAGS: NOT_SET
+[1755679210] Parsed drivers: ["sdcard-vf2"]
+[1755679210] Writing module config for drivers: ["sdcard-vf2"]
+[1755679210] Generated drivers.rs at: "/mnt/monkeyos/target/riscv64gc-unknown-none-elf/release/build/kernel-0e71ced54ee5ac3c/out/drivers.rs"
+[1755679210] Generating linker script for board: visionfive2
+[1755679210] Architecture: riscv64
+[1755679210] Platform: visionfive2
+[1755679210] Linker script filename: linker_riscv64_visionfive2.lds
+[1755679210] Output arch: riscv
+[1755679210] Kernel base: 0xffffffc080200000
+[1755679210] Generated linker script: linker_riscv64_visionfive2.lds
+[1755679210] === Build script completed ===
+[1755680078] === Build script started ===
+[1755680078] BOARD: visionfive2
+[1755680078] CARGO_CFG_TARGET_ARCH: riscv64
+[1755680078] CARGO_CFG_DRIVER: sdcard-vf2
+[1755680078] RUSTFLAGS: NOT_SET
+[1755680078] Parsed drivers: ["sdcard-vf2"]
+[1755680078] Writing module config for drivers: ["sdcard-vf2"]
+[1755680078] Generated drivers.rs at: "/mnt/monkeyos/target/riscv64gc-unknown-none-elf/release/build/kernel-0e71ced54ee5ac3c/out/drivers.rs"
+[1755680078] Generating linker script for board: visionfive2
+[1755680078] Architecture: riscv64
+[1755680078] Platform: visionfive2
+[1755680078] Linker script filename: linker_riscv64_visionfive2.lds
+[1755680078] Output arch: riscv
+[1755680078] Kernel base: 0xffffffc080200000
+[1755680078] Generated linker script: linker_riscv64_visionfive2.lds
+[1755680078] === Build script completed ===

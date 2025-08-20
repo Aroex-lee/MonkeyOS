@@ -26,6 +26,3 @@ replace-with = "vendored-sources"
 [source."git+https://github.com/jasonwhite/syscalls.git"]
 git = "https://github.com/jasonwhite/syscalls.git"
 replace-with = "vendored-sources"
-
-[source.vendored-sources]
-directory = "vendor"

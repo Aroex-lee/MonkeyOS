@@ -7,11 +7,11 @@ use crate::user::UserTaskContainer;
 use crate::utils::time::{current_nsec, current_timespec};
 use crate::utils::useref::UserRef;
 use alloc::sync::Arc;
-use alloc::vec; // 修复：移除重复的Arc导入
+use alloc::{vec, string::ToString}; // 修复：添加ToString trait导入
 use bit_field::BitArray;
 use core::cmp;
 use executor::yield_now;
-use fs::dentry::umount;
+use fs::dentry::{umount, get_mounted};
 use fs::file::File;
 use fs::{
     pipe::create_pipe, OpenFlags, PollEvent, PollFd, SeekFrom, Stat, StatFS, StatMode, TimeSpec,
@@ -22,6 +22,9 @@ use num_traits::FromPrimitive;
 use polyhal::VirtAddr;
 use syscalls::Errno;
 use vfscore::FileType;
+
+// 定义AT_FDCWD常量，如果系统中没有定义的话
+const AT_FDCWD: isize = -100;
 
 impl UserTaskContainer {
     pub async fn sys_dup(&self, fd: usize) -> SysResult {
@@ -123,7 +126,12 @@ impl UserTaskContainer {
             olddir_fd, oldpath, newdir_fd, newpath, flags
         );
         let flags = OpenFlags::from_bits_truncate(flags);
-
+        let flags = if flags.bits() == 0o0 {
+            // log::error!("sys_openat: [TASK-{}] 检测到 flags=0o0，自动改为 0o2 (O_RDWR)", self.tid);
+            OpenFlags::O_RDWR
+        } else {
+            flags
+        };
         let old_path: &str = oldpath.get_cstr().map_err(|_| Errno::EINVAL)?;
         let old_file = self.task.fd_open(olddir_fd, old_path, flags.clone())?;
 
@@ -1483,20 +1491,99 @@ impl UserTaskContainer {
         
         warn!("LINKAT_DEBUG: LTP creating hard link {} -> {} for test file management", newpath, oldpath);
         
-        // 打开源文件
-        let _old_file = match self.task.fd_open(olddirfd, oldpath, OpenFlags::O_RDONLY) {
+        // 构建源文件和目标文件的完整路径
+        let src_path = if olddirfd == AT_FDCWD {
+            // 相对路径，从当前工作目录开始
+            let cwd = self.task.pcb.lock().curr_dir.path();
+            if oldpath.starts_with('/') {
+                oldpath.to_string()
+            } else {
+                format!("{}/{}", cwd, oldpath)
+            }
+        } else {
+            // 从指定的文件描述符开始
+            let old_file = self.task.get_fd(olddirfd as usize)
+                .ok_or(Errno::EBADF)?;
+            // 简化处理：直接使用oldpath
+            oldpath.to_string()
+        };
+
+        let target_path = if newdirfd == AT_FDCWD {
+            // 相对路径，从当前工作目录开始
+            let cwd = self.task.pcb.lock().curr_dir.path();
+            if newpath.starts_with('/') {
+                newpath.to_string()
+            } else {
+                format!("{}/{}", cwd, newpath)
+            }
+        } else {
+            // 从指定的文件描述符开始
+            let new_file = self.task.get_fd(newdirfd as usize)
+                .ok_or(Errno::EBADF)?;
+            // 简化处理：直接使用newpath
+            newpath.to_string()
+        };
+
+        // 检查源文件是否存在且不是目录
+        let src_file = match File::open(PathBuf::from(src_path.as_str()), OpenFlags::O_RDONLY) {
             Ok(file) => file,
             Err(e) => {
-                warn!("LINKAT_DEBUG: Failed to open source file {}: {:?}", oldpath, e);
+                warn!("LINKAT_DEBUG: Failed to open source file {}: {:?}", src_path, e);
                 return Err(e);
             }
         };
-        
-        // 简化实现：对于LTP测试，我们只是模拟硬链接创建成功
-        // 在真实系统中，需要更复杂的inode管理
-        warn!("LINKAT_DEBUG: Successfully created hard link {} -> {} for LTP (simulated)", newpath, oldpath);
-        
-        Ok(0)
+
+        let mut src_stat = Stat::default();
+        src_file.stat(&mut src_stat)?;
+
+        if src_stat.mode.contains(StatMode::DIR) {
+            warn!("LINKAT_DEBUG: Cannot create hard link to directory {}", src_path);
+            return Err(Errno::EPERM);
+        }
+
+        // 检查目标文件是否已存在
+        if let Ok(_) = File::open(PathBuf::from(target_path.as_str()), OpenFlags::O_RDONLY) {
+            warn!("LINKAT_DEBUG: Target file {} already exists", target_path);
+            return Err(Errno::EEXIST);
+        }
+
+        // 获取目标文件的目录路径和文件名
+        let target_dir_path = if let Some(last_slash) = target_path.rfind('/') {
+            if last_slash == 0 {
+                "/".to_string()
+            } else {
+                target_path[..last_slash].to_string()
+            }
+        } else {
+            ".".to_string()
+        };
+
+        let target_filename = if let Some(last_slash) = target_path.rfind('/') {
+            target_path[last_slash + 1..].to_string()
+        } else {
+            target_path.clone()
+        };
+
+        // 打开目标目录
+        let target_dir = match File::open(PathBuf::from(target_dir_path.as_str()), OpenFlags::O_DIRECTORY) {
+            Ok(dir) => dir,
+            Err(e) => {
+                warn!("LINKAT_DEBUG: Failed to open target directory {}: {:?}", target_dir_path, e);
+                return Err(e);
+            }
+        };
+
+        // 创建硬链接
+        match target_dir.link(&target_filename, src_file.get_bare_file()) {
+            Ok(()) => {
+                warn!("LINKAT_DEBUG: Successfully created hard link {} -> {}", target_path, src_path);
+                Ok(0)
+            }
+            Err(e) => {
+                warn!("LINKAT_DEBUG: Failed to create hard link {} -> {}: {:?}", target_path, src_path, e);
+                Err(e)
+            }
+        }
     }
 
     /// truncate系统调用 - 根据文件路径截断文件

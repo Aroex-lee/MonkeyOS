@@ -29,3 +29,7 @@ vf2/Monkey.itb
 sdcard-la-git.img
 sdcard-rv-git.img
 kernel-vf2
+kernel-vf2
+kernel/build_debug.log
+vf2/kernel-vf2
+vf2/Monkey.itb

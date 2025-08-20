@@ -366,16 +366,48 @@ impl INodeInterface for Ext4FileWrapper {
         if fpath.is_empty() {
             return Ok(());
         }
+        
         let mut file = self.inner.lock();
         if file.check_inode_exist(fpath, ext4_type.clone()) {
             Ok(())
         } else {
             if ext4_type == InodeTypes::EXT4_DE_DIR {
+                // 创建目录，强制权限为 777
                 file.dir_mk(fpath).map_err(map_ext4_err)?;
+                
+                // 获取目录的 inode 并设置权限
+                let path_cstr = CString::new(fpath).unwrap();
+                let mut inode_num: u32 = 0;
+                let mut inode = core::mem::MaybeUninit::uninit();
+                
+                unsafe {
+                    if lwext4_rust::bindings::ext4_raw_inode_fill(
+                        path_cstr.as_ptr(),
+                        &mut inode_num,
+                        inode.as_mut_ptr(),
+                    ) == 0 {
+                        // 设置目录权限为 777 (0o777)
+                        let mode = 0o40777; // 0o4 表示目录类型
+                        lwext4_rust::bindings::ext4_mode_set(path_cstr.as_ptr(), mode as u32);
+                    }
+                }
             } else {
+                // 创建文件，强制权限为 777
+                // 使用底层 ext4 create 方法而不是简单的 file_open
+                let path_cstr = CString::new(fpath).unwrap();
+                
+                // 强制设置文件权限为 777 (0o777)
+                let mode = 0o100777; // 0o100 表示普通文件类型
+                
+                // 先创建文件
                 file.file_open(fpath, O_WRONLY | O_CREAT | O_TRUNC)
                     .map_err(map_ext4_err)?;
                 file.file_close().map_err(map_ext4_err)?;
+                
+                // 然后设置权限
+                unsafe {
+                    lwext4_rust::bindings::ext4_mode_set(path_cstr.as_ptr(), mode as u32);
+                }
             }
             Ok(())
         }
@@ -403,6 +435,44 @@ impl INodeInterface for Ext4FileWrapper {
         }
         .map_err(map_ext4_err)?;
         Ok(())
+    }
+
+    fn link(&self, name: &str, src: Arc<dyn INodeInterface>) -> VfsResult<()> {
+        // 获取源文件的路径
+        let src_path = if let Some(src_wrapper) = src.downcast_ref::<Ext4FileWrapper>() {
+            src_wrapper.inner.lock().get_path().to_str().unwrap().to_string()
+        } else {
+            return Err(Errno::EINVAL); // 源文件不是ext4文件
+        };
+
+        // 获取目标路径
+        let target_path = self.path_deal_with(name);
+        if target_path.is_empty() {
+            return Err(Errno::EINVAL);
+        }
+
+        // 检查目标文件是否已存在
+        let mut file = self.inner.lock();
+        if file.check_inode_exist(&target_path, InodeTypes::EXT4_DE_REG_FILE) {
+            return Err(Errno::EEXIST);
+        }
+
+        // 使用ext4_flink创建硬链接
+        let c_src_path = CString::new(src_path).map_err(|_| Errno::EINVAL)?;
+        let c_target_path = CString::new(target_path).map_err(|_| Errno::EINVAL)?;
+        
+        unsafe {
+            let result = lwext4_rust::bindings::ext4_flink(
+                c_src_path.as_ptr(),
+                c_target_path.as_ptr(),
+            );
+            
+            if result == 0 {
+                Ok(())
+            } else {
+                Err(map_ext4_err(result))
+            }
+        }
     }
 
     fn stat(&self, stat: &mut vfscore::Stat) -> VfsResult<()> {
@@ -435,11 +505,11 @@ impl INodeInterface for Ext4FileWrapper {
         }
 
         stat.mode = match file.get_type() {
-            InodeTypes::EXT4_DE_REG_FILE => StatMode::FILE,
-            InodeTypes::EXT4_DE_DIR => StatMode::DIR,
-            InodeTypes::EXT4_DE_BLKDEV => StatMode::BLOCK,
-            InodeTypes::EXT4_DE_SOCK => StatMode::SOCKET,
-            InodeTypes::EXT4_DE_SYMLINK => StatMode::LINK,
+            InodeTypes::EXT4_DE_REG_FILE => StatMode::FILE | StatMode::OWNER_READ | StatMode::OWNER_WRITE | StatMode::OWNER_EXEC | StatMode::GROUP_READ | StatMode::GROUP_WRITE | StatMode::GROUP_EXEC | StatMode::OTHER_READ | StatMode::OTHER_WRITE | StatMode::OTHER_EXEC,
+            InodeTypes::EXT4_DE_DIR => StatMode::DIR | StatMode::OWNER_READ | StatMode::OWNER_WRITE | StatMode::OWNER_EXEC | StatMode::GROUP_READ | StatMode::GROUP_WRITE | StatMode::GROUP_EXEC | StatMode::OTHER_READ | StatMode::OTHER_WRITE | StatMode::OTHER_EXEC,
+            InodeTypes::EXT4_DE_BLKDEV => StatMode::BLOCK | StatMode::OWNER_READ | StatMode::OWNER_WRITE | StatMode::OWNER_EXEC | StatMode::GROUP_READ | StatMode::GROUP_WRITE | StatMode::GROUP_EXEC | StatMode::OTHER_READ | StatMode::OTHER_WRITE | StatMode::OTHER_EXEC,
+            InodeTypes::EXT4_DE_SOCK => StatMode::SOCKET | StatMode::OWNER_READ | StatMode::OWNER_WRITE | StatMode::OWNER_EXEC | StatMode::GROUP_READ | StatMode::GROUP_WRITE | StatMode::GROUP_EXEC | StatMode::OTHER_READ | StatMode::OTHER_WRITE | StatMode::OTHER_EXEC,
+            InodeTypes::EXT4_DE_SYMLINK => StatMode::LINK | StatMode::OWNER_READ | StatMode::OWNER_WRITE | StatMode::OWNER_EXEC | StatMode::GROUP_READ | StatMode::GROUP_WRITE | StatMode::GROUP_EXEC | StatMode::OTHER_READ | StatMode::OTHER_WRITE | StatMode::OTHER_EXEC,
             _ => unreachable!(),
         };
         stat.nlink = 1;
