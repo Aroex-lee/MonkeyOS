@@ -24,6 +24,7 @@ members = [
     "driver/kramdisk",
     "driver/kvirtio",
     "driver/ns16550a",
+    "driver/sdcard-vf2",
 
     #内核
     "kernel",
@@ -41,6 +42,7 @@ kgoldfish-rtc = { path = "driver/kgoldfish-rtc" }
 kramdisk = { path = "driver/kramdisk" }
 kvirtio = { path = "driver/kvirtio" }
 ns16550a = { path = "driver/ns16550a" }
+sdcard-vf2 = { path = "driver/sdcard-vf2" }
 
 devices = { path = "crates/devices" }
 executor = { path = "crates/executor" }
@@ -58,5 +60,7 @@ syscalls = { git = "https://github.com/jasonwhite/syscalls.git", default-feature
 
 [patch.crates-io]
 # polyhal = { path = "../polyhal/polyhal" }
-# polyhal-boot = { path = "../polyhal/polyhal-boot" }
+polyhal-boot = { path = "vendor/polyhal-boot" }
 # polyhal-trap = { path = "../polyhal/polyhal-trap" }
+[patch."https://github.com/Azure-stars/lwext4_rust.git"]
+lwext4_rust = { path = "vendor/lwext4_rust" }

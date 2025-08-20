@@ -1,5 +1,9 @@
+[source.vendored-sources]
+directory = "vendor"
+
 [source.crates-io]
-replace-with = "vendored-sources"
+registry = "https://github.com/rust-lang/crates.io-index"
+
 
 [source."git+https://github.com/Azure-stars/lwext4_rust.git?rev=ee5131c"]
 git = "https://github.com/Azure-stars/lwext4_rust.git"

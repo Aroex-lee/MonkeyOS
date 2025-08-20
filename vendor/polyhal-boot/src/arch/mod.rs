@@ -52,14 +52,14 @@ fn call_real_main(hartid: usize) {
     if IS_BOOT.swap(false, Ordering::SeqCst) {
         const SP_SIZE: usize = 0x40_0000;
 
-        (0..get_cpu_num()).for_each(|x| unsafe {
-            if x == hartid {
-                return;
-            }
-            let stack_top = polyhal::mem::alloc(SP_SIZE).add(SP_SIZE);
-            println!("Boot Core: {}   {:#p}", x, stack_top);
-            polyhal::multicore::boot_core(x, _secondary_start as usize, stack_top as usize);
-        });
+        // (0..get_cpu_num()).for_each(|x| unsafe {
+        //     if x == hartid {
+        //         return;
+        //     }
+        //     let stack_top = polyhal::mem::alloc(SP_SIZE).add(SP_SIZE);
+        //     println!("Boot Core: {}   {:#p}", x, stack_top);
+        //     polyhal::multicore::boot_core(x, _secondary_start as usize, stack_top as usize);
+        // });
         polyhal::println!();
 
         // Run Kernel's Contructors Before Droping Into Kernel.
