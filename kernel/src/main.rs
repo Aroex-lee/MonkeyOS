@@ -189,6 +189,203 @@ fn main(hart_id: usize) {
 
     // initialize filesystem
     fs::init();
+    
+    // 尝试读取动态链接库文件并输出内容
+    println!("尝试读取动态链接库文件...");
+    
+    // 尝试读取 /usr/lib/libncursesw.so.6
+    match File::open("/usr/lib/libncursesw.so.6".into(), OpenFlags::O_RDONLY) {
+        Ok(mut file) => {
+            println!("成功打开 /usr/lib/libncursesw.so.6");
+            let file_size = file.file_size().unwrap_or(0);
+            println!("文件大小: {} 字节", file_size);
+            
+            // 读取文件前1024字节作为头部信息
+            let mut buffer = vec![0u8; 1024.min(file_size as usize)];
+            match file.readat(0, &mut buffer) {
+                Ok(read_size) => {
+                    println!("成功读取 {} 字节", read_size);
+                    println!("文件头部内容 (前64字节):");
+                    for (i, &byte) in buffer.iter().take(64).enumerate() {
+                        if i % 16 == 0 {
+                            print!("\n{:04x}: ", i);
+                        }
+                        print!("{:02x} ", byte);
+                    }
+                    println!();
+                    
+                    // 尝试解析ELF头
+                    if buffer.len() >= 4 && buffer[0..4] == [0x7f, 0x45, 0x4c, 0x46] {
+                        println!("这是一个有效的ELF文件");
+                        if buffer[4] == 1 {
+                            println!("架构: 32位");
+                        } else if buffer[4] == 2 {
+                            println!("架构: 64位");
+                        }
+                        if buffer[5] == 1 {
+                            println!("字节序: 小端");
+                        } else if buffer[5] == 2 {
+                            println!("字节序: 大端");
+                        }
+                        if buffer[6] == 1 {
+                            println!("ELF版本: 1");
+                        }
+                    } else {
+                        println!("不是有效的ELF文件");
+                    }
+                }
+                Err(e) => println!("读取文件内容失败: {:?}", e),
+            }
+        }
+        Err(e) => {
+            println!("无法打开 /usr/lib/libncursesw.so.6: {:?}", e);
+            
+            // 检查 /usr/lib 目录是否存在
+            match File::open("/usr/lib".into(), OpenFlags::O_DIRECTORY) {
+                Ok(dir) => {
+                    println!("/usr/lib 目录存在");
+                    match dir.read_dir() {
+                        Ok(entries) => {
+                            println!("/usr/lib 目录内容:");
+                            for entry in entries {
+                                println!("  {} ({})", entry.filename, 
+                                    match entry.file_type {
+                                        FileType::File => "文件",
+                                        FileType::Directory => "目录",
+                                        FileType::Device => "设备",
+                                        FileType::Socket => "套接字",
+                                        FileType::Link => "链接",
+                                    }
+                                );
+                            }
+                        }
+                        Err(e) => println!("读取 /usr/lib 目录失败: {:?}", e),
+                    }
+                }
+                Err(e) => println!("/usr/lib 目录不存在: {:?}", e),
+            }
+        }
+    }
+    
+    // 尝试读取其他可能的库文件路径
+    let possible_paths = [
+        "/lib/libncursesw.so.6",
+        "/usr/lib/libncursesw.so.6",
+        "/musl/lib/libncursesw.so.6",
+        "/glibc/lib/libncursesw.so.6",
+    ];
+    
+    println!("\n检查其他可能的库文件路径:");
+    for path in &possible_paths {
+        match File::open((*path).into(), OpenFlags::O_RDONLY) {
+            Ok(mut file) => {
+                let file_size = file.file_size().unwrap_or(0);
+                println!("找到 {} (大小: {} 字节)", path, file_size);
+                
+                // 读取文件头部
+                let mut buffer = vec![0u8; 64.min(file_size as usize)];
+                if let Ok(read_size) = file.readat(0, &mut buffer) {
+                    println!("  头部内容: {:02x?}", &buffer[..read_size]);
+                }
+            }
+            Err(e) => {
+                println!("  {}: {:?}", path, e);
+            }
+        }
+    }
+    
+    // 进一步诊断文件系统问题
+    println!("\n=== 文件系统深度诊断 ===");
+    
+    // 检查根目录挂载状态
+    println!("检查根目录挂载状态:");
+    match File::open("/".into(), OpenFlags::O_DIRECTORY) {
+        Ok(root_dir) => {
+            println!("根目录可以打开");
+            match root_dir.read_dir() {
+                Ok(entries) => {
+                    println!("根目录内容 (前20项):");
+                    for (i, entry) in entries.into_iter().enumerate().take(20) {
+                        println!("  {}: {} ({})", i, entry.filename, 
+                            match entry.file_type {
+                                FileType::File => "文件",
+                                FileType::Directory => "目录",
+                                FileType::Device => "设备",
+                                FileType::Socket => "套接字",
+                                FileType::Link => "链接",
+                            }
+                        );
+                    }
+                }
+                Err(e) => println!("读取根目录失败: {:?}", e),
+            }
+        }
+        Err(e) => println!("无法打开根目录: {:?}", e),
+    }
+    
+    // 尝试创建和删除测试文件
+    println!("\n测试文件系统写操作:");
+    let test_file_path = "/test_write.txt";
+    match File::open(test_file_path.into(), OpenFlags::O_CREAT | OpenFlags::O_WRONLY) {
+        Ok(mut test_file) => {
+            println!("成功创建测试文件 {}", test_file_path);
+            match test_file.writeat(0, b"Hello MonkeyOS!") {
+                Ok(written) => println!("成功写入 {} 字节", written),
+                Err(e) => println!("写入失败: {:?}", e),
+            }
+        }
+        Err(e) => println!("创建测试文件失败: {:?}", e),
+    }
+    
+    // 检查文件系统统计信息
+    println!("\n检查文件系统统计信息:");
+    match File::open("/".into(), OpenFlags::O_DIRECTORY) {
+        Ok(root_dir) => {
+            // 尝试获取文件系统信息
+            println!("根目录文件描述符: 已获取");
+            // 尝试获取文件大小信息
+            match root_dir.file_size() {
+                Ok(size) => println!("根目录大小: {} 字节", size),
+                Err(e) => println!("无法获取根目录大小: {:?}", e),
+            }
+        }
+        Err(e) => println!("无法获取根目录信息: {:?}", e),
+    }
+    
+    // 检查 /usr/lib 目录的详细信息
+    println!("\n检查 /usr/lib 目录详细信息:");
+    match File::open("/usr/lib".into(), OpenFlags::O_DIRECTORY) {
+        Ok(usr_lib_dir) => {
+            println!("/usr/lib 目录可以打开");
+            // 尝试获取目录的inode信息
+            println!("目录描述符: 已获取");
+            match usr_lib_dir.file_size() {
+                Ok(size) => println!("/usr/lib 目录大小: {} 字节", size),
+                Err(e) => println!("无法获取 /usr/lib 目录大小: {:?}", e),
+            }
+        }
+        Err(e) => println!("/usr/lib 目录无法打开: {:?}", e),
+    }
+    
+    // 尝试以不同权限打开文件
+    println!("\n尝试以不同权限打开 libncursesw.so.6:");
+    let test_permissions = [
+        (OpenFlags::O_RDONLY, "只读"),
+        (OpenFlags::O_RDWR, "读写"),
+        (OpenFlags::O_RDONLY | OpenFlags::O_NONBLOCK, "只读非阻塞"),
+    ];
+    
+    for (flags, desc) in test_permissions {
+        match File::open("/usr/lib/libncursesw.so.6".into(), flags) {
+            Ok(file) => {
+                println!("  {}: 成功", desc);
+                let file_size = file.file_size().unwrap_or(0);
+                println!("    文件大小: {} 字节", file_size);
+            }
+            Err(e) => println!("  {}: 失败 - {:?}", desc, e),
+        }
+    }
+    
     // Note: /var/tmp is already mounted as RamFs in fs::init(), no need to create it manually
     // 输出根目录下的文件
     /*  println!("根目录下的文件列表：");

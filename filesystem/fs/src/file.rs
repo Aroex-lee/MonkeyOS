@@ -22,6 +22,39 @@ impl<'a> File {
         if path.levels() > 0 {
             for name in path.dir().iter() {
                 file = file.lookup(name)?;
+                
+                // 检查是否为符号链接，如果是则自动解析
+                let mut stat = Stat::default();
+                if let Ok(()) = file.stat(&mut stat) {
+                    let file_type: FileType = stat.mode.into();
+                    if file_type == FileType::Link {
+                        // 解析符号链接
+                        if let Ok(target) = file.resolve_link() {
+                            // 构建目标路径
+                            let target_path = if target.starts_with('/') {
+                                // 绝对路径
+                                PathBuf::from(target)
+                            } else {
+                                // 相对路径，相对于当前符号链接所在目录
+                                let mut current_path = path_buf.clone();
+                                // 移除当前文件名，添加目标路径
+                                if let Some(last_slash) = current_path.path().rfind('/') {
+                                    let base_dir = &current_path.path()[..last_slash];
+                                    if base_dir.is_empty() {
+                                        PathBuf::from(format!("/{}", target))
+                                    } else {
+                                        PathBuf::from(format!("{}/{}", base_dir, target))
+                                    }
+                                } else {
+                                    PathBuf::from(format!("/{}", target))
+                                }
+                            };
+                            
+                            // 递归打开目标文件
+                            return Self::open(target_path, flags);
+                        }
+                    }
+                }
             }
 
             if flags.contains(OpenFlags::O_CREAT) {
@@ -35,6 +68,39 @@ impl<'a> File {
                 )?;
             }
             file = file.lookup(&path.filename())?;
+            
+            // 最终检查：如果最终文件是符号链接，也需要解析
+            let mut stat = Stat::default();
+            if let Ok(()) = file.stat(&mut stat) {
+                let file_type: FileType = stat.mode.into();
+                if file_type == FileType::Link {
+                    // 解析符号链接
+                    if let Ok(target) = file.resolve_link() {
+                        // 构建目标路径
+                        let target_path = if target.starts_with('/') {
+                            // 绝对路径
+                            PathBuf::from(target)
+                        } else {
+                            // 相对路径，相对于当前符号链接所在目录
+                            let mut current_path = path_buf.clone();
+                            // 移除当前文件名，添加目标路径
+                            if let Some(last_slash) = current_path.path().rfind('/') {
+                                let base_dir = &current_path.path()[..last_slash];
+                                if base_dir.is_empty() {
+                                    PathBuf::from(format!("/{}", target))
+                                } else {
+                                    PathBuf::from(format!("{}/{}", base_dir, target))
+                                }
+                            } else {
+                                PathBuf::from(format!("/{}", target))
+                            }
+                        };
+                        
+                        // 递归打开目标文件
+                        return Self::open(target_path, flags);
+                    }
+                }
+            }
         }
 
         Ok(Self {
